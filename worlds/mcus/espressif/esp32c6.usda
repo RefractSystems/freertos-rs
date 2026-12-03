@@ -1,0 +1,73 @@
+#usda 1.0
+# Espressif ESP32-C6 (RISC-V RV32IMAC) SoC prim for OpenUSD world composition.
+# Peripheral addresses match worlds/esp32c6_freertos.usda.
+def "mcu"
+{
+    def "esp32c6"
+    {
+        string mcu = "espressif/esp32c6"
+        string builder = "manifest-qom"
+        string type = "riscv-generic-fdt"
+        string virtmcu:console = "uart0"
+        def "cpus"
+        {
+            def "cpu0"
+            {
+                string riscv_resetvec = "0x40800000"
+            }
+        }
+        def "peripherals"
+        {
+            def "sram"
+            {
+                string address = "0x40800000"
+                string size = "0x00080000"
+                string type = "Memory.MappedMemory"
+            }
+            def "rom"
+            {
+                string address = "0x40000000"
+                string size = "0x00050000"
+                string type = "Memory.MappedMemory"
+            }
+            def "uart0"
+            {
+                string address = "0x60000000"
+                string size = "0x00001000"
+                string type = "esp32c6-uart"
+            }
+            def "gpio"
+            {
+                string address = "0x60090000"
+                string size = "0x00002000"
+                string type = "esp32c6-gpio"
+            }
+            def "pcr"
+            {
+                string address = "0x60096000"
+                string size = "0x00001000"
+                string type = "esp32c6-pcr"
+            }
+            def "twai"
+            {
+                string address = "0x6002B000"
+                string size = "0x00001000"
+                string type = "esp32c6-twai"
+            }
+            def "intmtrx"
+            {
+                string address = "0x60010000"
+                string size = "0x00001000"
+                string address2 = "0x600c5000"
+                string size2 = "0x00001000"
+                string type = "esp32c6-intmtrx"
+            }
+            def "plic_mx"
+            {
+                string address = "0x20001000"
+                string size = "0x00001000"
+                string type = "esp32c6-plic-mx"
+            }
+        }
+    }
+}

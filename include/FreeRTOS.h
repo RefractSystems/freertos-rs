@@ -1,0 +1,50 @@
+#ifndef FREERTOS_H
+#define FREERTOS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(__has_include)
+#if __has_include("FreeRTOSConfig.h")
+#include "FreeRTOSConfig.h"
+#endif
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef int32_t BaseType_t;
+typedef uint32_t UBaseType_t;
+typedef uint32_t TickType_t;
+typedef uint32_t StackType_t;
+
+typedef void (*TaskFunction_t)(void *pvParameters);
+
+typedef void *TaskHandle_t;
+typedef void *QueueHandle_t;
+typedef QueueHandle_t SemaphoreHandle_t;
+
+#define pdFALSE ((BaseType_t)0)
+#define pdTRUE ((BaseType_t)1)
+#define pdPASS (pdTRUE)
+#define pdFAIL (pdFALSE)
+#define errQUEUE_EMPTY ((BaseType_t)0)
+#define errQUEUE_FULL ((BaseType_t)0)
+#define portMAX_DELAY ((TickType_t)0xFFFFFFFFu)
+
+typedef struct xSTATIC_TASK {
+  uint32_t opaque[32];
+} __attribute__((aligned(8))) StaticTask_t;
+
+typedef struct xSTATIC_QUEUE {
+  uint32_t opaque[24];
+} __attribute__((aligned(8))) StaticQueue_t;
+
+typedef StaticQueue_t StaticSemaphore_t;
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* FREERTOS_H */

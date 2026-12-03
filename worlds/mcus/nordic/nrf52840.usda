@@ -1,0 +1,154 @@
+#usda 1.0
+# Nordic nRF52840 (ARM Cortex-M4F) SoC prim for OpenUSD world composition.
+# Peripheral addresses and NVIC IRQ bindings match worlds/nrf52840_3node_line.usda.
+def "mcu"
+{
+    def "nrf52840"
+    {
+        string mcu = "nordic/nrf52840"
+        string builder = "manifest-qom"
+        string type = "arm-generic-fdt"
+        string virtmcu:console = "uarte0"
+        def "cpus"
+        {
+            def "cpu0"
+            {
+            }
+        }
+        def "peripherals"
+        {
+            def "radio0"
+            {
+                string address = "0x40001000"
+                string size = "0x1000"
+                string type = "nrf52840-radio"
+                int[] interrupts = [1]
+            }
+            def "nrfx_timer0"
+            {
+                string address = "0x40008000"
+                string size = "0x1000"
+                string type = "nrf52-timer"
+                int[] interrupts = [8]
+            }
+            def "nrfx_timer1"
+            {
+                string address = "0x40009000"
+                string size = "0x1000"
+                string type = "nrf52-timer"
+                int[] interrupts = [9]
+            }
+            def "nrfx_timer2"
+            {
+                string address = "0x4000a000"
+                string size = "0x1000"
+                string type = "nrf52-timer"
+                int[] interrupts = [10]
+            }
+            def "nrfx_egu3"
+            {
+                string address = "0x40017000"
+                string size = "0x1000"
+                string type = "nrf52-egu"
+            }
+            def "nrfx_gpio0"
+            {
+                string address = "0x50000000"
+                string size = "0x1000"
+                string type = "nrf52-gpio"
+            }
+            def "nrfx_clock"
+            {
+                string address = "0x40000000"
+                string size = "0x1000"
+                string type = "nrf52-clock"
+                int[] interrupts = [0]
+            }
+            def "nrfx_rtc2"
+            {
+                string address = "0x40024000"
+                string size = "0x1000"
+                string type = "nrf52-rtc"
+                int[] interrupts = [36]
+            }
+            def "nrfx_temp"
+            {
+                string address = "0x4000c000"
+                string size = "0x1000"
+                string type = "nrf52-temp"
+            }
+            def "nrfx_rng"
+            {
+                string address = "0x4000D000"
+                string size = "0x1000"
+                string type = "nrf52-rng"
+                int[] interrupts = [13]
+            }
+            def "nrfx_egu0"
+            {
+                string address = "0x40014000"
+                string size = "0x1000"
+                string type = "nrf52-egu"
+            }
+            def "nrfx_nvmc"
+            {
+                string address = "0x4001e000"
+                string size = "0x1000"
+                string type = "nrf52-nvmc"
+            }
+            def "nrfx_ppi"
+            {
+                string address = "0x4001f000"
+                string size = "0x1000"
+                string type = "nrf52-ppi"
+            }
+            def "nrfx_mwu"
+            {
+                string address = "0x40020000"
+                string size = "0x1000"
+                string type = "nrf52-mwu"
+                int[] interrupts = [32]
+            }
+            def "nrfx_cc310"
+            {
+                string address = "0x5002a000"
+                string size = "0x1000"
+                string type = "arm-cc310"
+            }
+            def "nrfx_ecb"
+            {
+                string address = "0x4000e000"
+                string size = "0x1000"
+                string type = "nrf52-ecb"
+                int[] interrupts = [14]
+            }
+            def "flash"
+            {
+                string type = "Memory.MappedMemory"
+            }
+            def "ficr"
+            {
+                string address = "0x10000000"
+                string size = "0x1000"
+                string type = "nrf52-ficr"
+            }
+            def "uicr"
+            {
+                string address = "0x10001000"
+                string size = "0x1000"
+                string type = "nrf52-uicr"
+            }
+            def "sram"
+            {
+                string type = "Memory.MappedMemory"
+            }
+            def "uarte0"
+            {
+                string address = "0x40002000"
+                string size = "0x1000"
+                string type = "nrf52-uarte"
+                int[] interrupts = [2]
+            }
+        }
+    }
+}

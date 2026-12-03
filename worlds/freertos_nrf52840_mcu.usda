@@ -1,0 +1,20 @@
+#usda 1.0
+# FreeRTOS-on-nRF52840 tier-2 golden rung (T-0897, E-48 box 5).
+# Composes from the verified Nordic nRF52840 MCU prim (worlds/mcus/nordic/nrf52840.usda).
+def "world"
+{
+    def "nodes"
+    {
+        def "node0" (
+            references = @mcus/nordic/nrf52840.usda@</mcu/nrf52840>
+        )
+        {
+            int node_id = 0
+            string virtmcu:firmware_slot = "node0"
+        }
+    }
+    def "topology"
+    {
+        string interleaving = "fast"
+    }
+}

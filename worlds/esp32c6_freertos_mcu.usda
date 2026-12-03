@@ -1,0 +1,36 @@
+#usda 1.0
+# Espressif ESP32-C6 (RISC-V RV32IMAC) FreeRTOS world.
+# Composes from the verified Espressif ESP32-C6 MCU prim (worlds/mcus/espressif/esp32c6.usda).
+def "world"
+{
+    def "nodes"
+    {
+        def "esp32c6_node" (
+            references = @mcus/espressif/esp32c6.usda@</mcu/esp32c6>
+        )
+        {
+            int node_id = 0
+            string virtmcu:firmware_slot = "esp32c6_node"
+            over "peripherals"
+            {
+                over "twai"
+                {
+                    string link_name = "sim/can/0"
+                }
+            }
+        }
+    }
+    def "topology"
+    {
+        string interleaving = "fast"
+        def "links"
+        {
+            def "sim_can_0"
+            {
+                rel nodes = [</world/nodes/esp32c6_node>]
+                string type = "canfd"
+                string standard = "can-2.0b"
+            }
+        }
+    }
+}

@@ -1,0 +1,107 @@
+{
+  "cases": [
+    {
+      "name": "freertos_rs_nrf52840_parity",
+      "job_id": "virtmcu-nrf52840-parity",
+      "job_name": "Run freertos-rs on nRF52840 in VirtMCU",
+      "scenario_file": "virtmcu-scenario.usda",
+      "world": "../../worlds/freertos_nrf52840_mcu.usda",
+      "firmware": {
+        "0": "build/freertos_rs_nrf52840.elf"
+      },
+      "timeout_vtime_ms": 150,
+      "pass_regex": "(?s)TASK_A.*TASK_B.*TASK_A.*FP_OK",
+      "pass_node_slot": "node0",
+      "pass_target": "uarte0",
+      "fail_regex": "FP_BAD|HardFault|UsageFault|BusFault|MemManage",
+      "fail_node_slot": "node0",
+      "fail_target": "uarte0",
+      "quantum_ns": 1000000,
+      "grant_policy": "wide",
+      "expected_outcome": "pass"
+    },
+    {
+      "name": "freertos_rs_stack_guard",
+      "job_id": "virtmcu-nrf52840-stack-guard",
+      "job_name": "Run freertos-rs stack-guard fault check in VirtMCU",
+      "scenario_file": "virtmcu-scenario-stack-guard.usda",
+      "world": "../../worlds/freertos_nrf52840_mcu.usda",
+      "firmware": {
+        "0": "build/freertos_rs_stack_guard.elf"
+      },
+      "timeout_vtime_ms": 150,
+      "pass_regex": "(?s)STATIC_OK.*OVERFLOW_START.*STACK_OVERFLOW_CAUGHT",
+      "pass_node_slot": "node0",
+      "pass_target": "uarte0",
+      "fail_regex": "AFTER_OVERFLOW|HardFault|UsageFault|BusFault|MemManage",
+      "fail_node_slot": "node0",
+      "fail_target": "uarte0",
+      "quantum_ns": 1000000,
+      "grant_policy": "wide",
+      "expected_outcome": "pass"
+    },
+    {
+      "name": "freertos_rs_esp32c6_parity",
+      "job_id": "virtmcu-esp32c6-parity",
+      "job_name": "Run freertos-rs on ESP32-C6 in VirtMCU",
+      "scenario_file": "virtmcu-scenario-esp32c6.usda",
+      "world": "../../worlds/esp32c6_freertos_mcu.usda",
+      "firmware": {
+        "0": "build/freertos_rs_esp32c6.elf"
+      },
+      "timeout_vtime_ms": 150,
+      "pass_regex": "(?s)TASK_A.*TASK_B.*TASK_A",
+      "pass_node_slot": "esp32c6_node",
+      "pass_target": "uart0",
+      "fail_regex": "HardFault|UsageFault|BusFault|MemManage|ASSERT",
+      "fail_node_slot": "esp32c6_node",
+      "fail_target": "uart0",
+      "quantum_ns": 1000000,
+      "grant_policy": "wide",
+      "expected_outcome": "pass"
+    },
+    {
+      "name": "freertos_nrf52840_3node_relay",
+      "job_id": "virtmcu-nrf52840-3node-relay",
+      "job_name": "Run 3-board nRF52840 packet-relay demo in VirtMCU",
+      "scenario_file": "virtmcu-scenario-3node-relay.usda",
+      "world": "../../worlds/nrf52840_3node_line.usda",
+      "firmware": {
+        "0": "build/sender.elf",
+        "1": "build/relay_rs.elf",
+        "2": "build/sink.elf"
+      },
+      "timeout_vtime_ms": 80,
+      "pass_regex": "(?s)SINK_RX=01.*SINK_RX=02.*SINK_RX=03.*SINK_RX=04",
+      "pass_node_slot": "node2",
+      "pass_target": "uarte0",
+      "fail_regex": "SENDER_TX_ERR|SENDER_TX_NOACK|HardFault|UsageFault|BusFault|MemManage",
+      "fail_node_slot": "*",
+      "fail_target": "uarte0",
+      "quantum_ns": 20000,
+      "grant_policy": "wide",
+      "expected_outcome": "pass"
+    },
+    {
+      "name": "freertos_nrf52840_esp32c6_pair",
+      "job_id": "virtmcu-cross-arch-pair",
+      "job_name": "Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU",
+      "scenario_file": "virtmcu-scenario-cross-arch.usda",
+      "world": "../../worlds/multivendor_nrf52840_esp32c6_freertos.usda",
+      "firmware": {
+        "0": "build/sender_mv_rs.elf",
+        "1": "build/node_rx_mv_rs.elf"
+      },
+      "timeout_vtime_ms": 80,
+      "pass_regex": "(?s)SENDER_TX_ACKED=1",
+      "pass_node_slot": "node0",
+      "pass_target": "uarte0",
+      "fail_regex": "SENDER_TX_ERR|SENDER_TX_NOACK|HardFault|UsageFault|BusFault|MemManage",
+      "fail_node_slot": "*",
+      "fail_target": "console",
+      "quantum_ns": 20000,
+      "grant_policy": "wide",
+      "expected_outcome": "pass"
+    }
+  ]
+}

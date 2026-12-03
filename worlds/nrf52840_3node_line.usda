@@ -1,0 +1,602 @@
+#usda 1.0
+def "world"
+{
+    bool virtmcu:external_ci = true
+    def "nodes"
+    {
+        def "node0"
+        {
+            int node_id = 0
+            string virtmcu:firmware_slot = "node0"
+            string virtmcu:console = "uarte0"
+            string type = "arm-generic-fdt"
+            string builder = "manifest-qom"
+            string mcu = "nordic/nrf52840"
+            def "cpus"
+            {
+                def "cpu0"
+                {
+                }
+            }
+            def "peripherals"
+            {
+                def "radio0"
+                {
+                    string address = "0x40001000"
+                    string debug = "true"
+                    string link_name = "sim_rf_line"
+                    string node_id = "0"
+                    string size = "0x1000"
+                    string transport = "hub0"
+                    string type = "nrf52840-radio"
+                    # RADIO_IRQn = NVIC IRQ 1 (nRF52840) — nrf_802154's interrupt-driven RX/TX-done ISR.
+                    int[] interrupts = [1]
+                }
+                def "nrfx_timer0"
+                {
+                    string address = "0x40008000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    # TIMER0_IRQn = NVIC IRQ 8. nrf_802154 uses TIMER0 as its high-precision timer,
+                    # captured (TASKS_CAPTURE) via a PPI channel from the RTC2 LP-timer COMPARE for
+                    # LP<->HP sync. It must be a real nrf52-timer (not a renode stub) so TASKS_CAPTURE
+                    # latches a running counter — the value nrf_802154_lp_timer_sync reads. (T-0412)
+                    int[] interrupts = [8]
+                }
+                # OT-EPIC-B radio-timing cluster: the nrf_802154 driver wires RADIO events ->
+                # PPI -> TIMER1/EGU3 tasks for frame timing, ACK IFS and CCA windows during
+                # nrf_802154_core_init. These are now LIVE models (Event Fabric, RFC-0027), not
+                # inert stubs: TIMER1 (core/ACK timing, IRQ 9), TIMER2 (PSDU counter, IRQ 10) and
+                # EGU3 (SWI3_EGU3) drive the real PPI interconnect below. EGU's INTEN->SWI IRQ is
+                # deferred in the model (polling path only), so EGU3 binds no interrupt line.
+                def "nrfx_timer1"
+                {
+                    string address = "0x40009000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [9]
+                }
+                def "nrfx_timer2"
+                {
+                    string address = "0x4000a000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [10]
+                }
+                def "nrfx_egu3"
+                {
+                    string address = "0x40017000"
+                    string size = "0x1000"
+                    string type = "nrf52-egu"
+                }
+                # OT-EPIC-A: UART init configures its TX/RX/CTS/RTS pins via GPIO P0
+                # (P0 @ 0x50000000, P1 @ 0x50000300 — both within this 4 KiB window).
+                # Boot-to-prompt only needs non-faulting pin-config MMIO (no input polling).
+                def "nrfx_gpio0"
+                {
+                    string address = "0x50000000"
+                    string type = "nrf52-gpio"
+                    string size = "0x1000"
+                }
+                def "nrfx_clock"
+                {
+                    string address = "0x40000000"
+                    string type = "nrf52-clock"
+                    string size = "0x1000"
+                    # POWER_CLOCK_IRQn = NVIC IRQ 0 (nRF52840). ot-cli-ftd's nrfx nrf_drv_clock is
+                    # interrupt-driven: it waits for the POWER_CLOCK ISR on HFCLKSTARTED before
+                    # nrf_802154 enables the radio. Without this line the clock IRQ never reaches the
+                    # CPU and radio init stalls before its first RADIO write (nodes never form a mesh).
+                    int[] interrupts = [0]
+                }
+                def "nrfx_rtc2"
+                {
+                    string address = "0x40024000"
+                    string size = "0x1000"
+                    string type = "nrf52-rtc"
+                    int[] interrupts = [36]
+                }
+                # nrf52-temp (BEH-TEMP-MEASURE): TASKS_START synchronously latches EVENTS_DATARDY +
+                # a deterministic measurement (RFC-0008 — no timer/wall-clock). Interrupt-driven
+                # completion (INTENSET -> TEMP IRQ) is deferred in the model (polling path only,
+                # BEHAVIOR.md "Deferred"), so no `interrupts` binding here.
+                def "nrfx_temp"
+                {
+                    string address = "0x4000c000"
+                    string analog_bindings = "die_temp=die_temp"
+                    string link_name = "temp_analog"
+                    string type = "nrf52-temp"
+                    string size = "0x1000"
+                }
+                def "nrfx_rng"
+                {
+                    string address = "0x4000D000"
+                    string type = "nrf52-rng"
+                    string size = "0x1000"
+                    int[] interrupts = [13]
+                }
+                def "nrfx_egu0"
+                {
+                    string address = "0x40014000"
+                    string type = "nrf52-egu"
+                    string size = "0x1000"
+                }
+                def "nrfx_nvmc"
+                {
+                    string address = "0x4001e000"
+                    string type = "nrf52-nvmc"
+                    string size = "0x1000"
+                }
+                def "nrfx_ppi"
+                {
+                    string address = "0x4001f000"
+                    string size = "0x1000"
+                    string type = "nrf52-ppi"
+                }
+                def "nrfx_mwu"
+                {
+                    string address = "0x40020000"
+                    string size = "0x1000"
+                    string type = "nrf52-mwu"
+                    int[] interrupts = [32]
+                }
+                def "nrfx_cc310"
+                {
+                    string address = "0x5002a000"
+                    string type = "arm-cc310"
+                    string size = "0x1000"
+                }
+                # nRF52840 ECB (AES-ECB single-block encrypt), distinct from the CryptoCell
+                # AES-CCM engine above (T-0254). ECB = NVIC IRQ 14.
+                def "nrfx_ecb"
+                {
+                    string address = "0x4000e000"
+                    string size = "0x1000"
+                    string type = "nrf52-ecb"
+                    int[] interrupts = [14]
+                }
+                def "flash"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                def "ficr"
+                {
+                    string address = "0x10000000"
+                    string type = "nrf52-ficr"
+                    string size = "0x1000"
+                }
+                def "uicr"
+                {
+                    string address = "0x10001000"
+                    string type = "nrf52-uicr"
+                    string size = "0x1000"
+                }
+                def "sram"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                # OT-EPIC-A / A4: UARTE0 is the console — a -serial CharBackend frontend (compiler
+                # emits chardev="0" → serial0 → uart_buffer). ot-cli-ftd drives its CLI over UARTE0.
+                def "uarte0"
+                {
+                    string address = "0x40002000"
+                    string size = "0x1000"
+                    string type = "nrf52-uarte"
+                    # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
+                    # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
+                    # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
+                    # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
+                    int[] interrupts = [2]
+                }
+            }
+        }
+                def "node1"
+        {
+            int node_id = 1
+            string virtmcu:firmware_slot = "node1"
+            string virtmcu:console = "uarte0"
+            string type = "arm-generic-fdt"
+            string builder = "manifest-qom"
+            string mcu = "nordic/nrf52840"
+            def "cpus"
+            {
+                def "cpu0"
+                {
+                }
+            }
+            def "peripherals"
+            {
+                def "radio0"
+                {
+                    string address = "0x40001000"
+                    string debug = "true"
+                    string link_name = "sim_rf_line"
+                    string node_id = "1"
+                    string size = "0x1000"
+                    string transport = "hub0"
+                    string type = "nrf52840-radio"
+                    # RADIO_IRQn = NVIC IRQ 1 (nRF52840) — nrf_802154's interrupt-driven RX/TX-done ISR.
+                    int[] interrupts = [1]
+                }
+                def "nrfx_timer0"
+                {
+                    string address = "0x40008000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    # TIMER0_IRQn = NVIC IRQ 8. nrf_802154 uses TIMER0 as its high-precision timer,
+                    # captured (TASKS_CAPTURE) via a PPI channel from the RTC2 LP-timer COMPARE for
+                    # LP<->HP sync. It must be a real nrf52-timer (not a renode stub) so TASKS_CAPTURE
+                    # latches a running counter — the value nrf_802154_lp_timer_sync reads. (T-0412)
+                    int[] interrupts = [8]
+                }
+                # OT-EPIC-B radio-timing cluster: the nrf_802154 driver wires RADIO events ->
+                # PPI -> TIMER1/EGU3 tasks for frame timing, ACK IFS and CCA windows during
+                # nrf_802154_core_init. These are now LIVE models (Event Fabric, RFC-0027), not
+                # inert stubs: TIMER1 (core/ACK timing, IRQ 9), TIMER2 (PSDU counter, IRQ 10) and
+                # EGU3 (SWI3_EGU3) drive the real PPI interconnect below. EGU's INTEN->SWI IRQ is
+                # deferred in the model (polling path only), so EGU3 binds no interrupt line.
+                def "nrfx_timer1"
+                {
+                    string address = "0x40009000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [9]
+                }
+                def "nrfx_timer2"
+                {
+                    string address = "0x4000a000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [10]
+                }
+                def "nrfx_egu3"
+                {
+                    string address = "0x40017000"
+                    string size = "0x1000"
+                    string type = "nrf52-egu"
+                }
+                # OT-EPIC-A: UART init configures its TX/RX/CTS/RTS pins via GPIO P0
+                # (P0 @ 0x50000000, P1 @ 0x50000300 — both within this 4 KiB window).
+                # Boot-to-prompt only needs non-faulting pin-config MMIO (no input polling).
+                def "nrfx_gpio0"
+                {
+                    string address = "0x50000000"
+                    string type = "nrf52-gpio"
+                    string size = "0x1000"
+                }
+                def "nrfx_clock"
+                {
+                    string address = "0x40000000"
+                    string type = "nrf52-clock"
+                    string size = "0x1000"
+                    # POWER_CLOCK_IRQn = NVIC IRQ 0 (nRF52840). ot-cli-ftd's nrfx nrf_drv_clock is
+                    # interrupt-driven: it waits for the POWER_CLOCK ISR on HFCLKSTARTED before
+                    # nrf_802154 enables the radio. Without this line the clock IRQ never reaches the
+                    # CPU and radio init stalls before its first RADIO write (nodes never form a mesh).
+                    int[] interrupts = [0]
+                }
+                def "nrfx_rtc2"
+                {
+                    string address = "0x40024000"
+                    string size = "0x1000"
+                    string type = "nrf52-rtc"
+                    int[] interrupts = [36]
+                }
+                # nrf52-temp (BEH-TEMP-MEASURE): TASKS_START synchronously latches EVENTS_DATARDY +
+                # a deterministic measurement (RFC-0008 — no timer/wall-clock). Interrupt-driven
+                # completion (INTENSET -> TEMP IRQ) is deferred in the model (polling path only,
+                # BEHAVIOR.md "Deferred"), so no `interrupts` binding here.
+                def "nrfx_temp"
+                {
+                    string address = "0x4000c000"
+                    string analog_bindings = "die_temp=die_temp"
+                    string link_name = "temp_analog"
+                    string type = "nrf52-temp"
+                    string size = "0x1000"
+                }
+                def "nrfx_rng"
+                {
+                    string address = "0x4000D000"
+                    string type = "nrf52-rng"
+                    string size = "0x1000"
+                    int[] interrupts = [13]
+                }
+                def "nrfx_egu0"
+                {
+                    string address = "0x40014000"
+                    string type = "nrf52-egu"
+                    string size = "0x1000"
+                }
+                def "nrfx_nvmc"
+                {
+                    string address = "0x4001e000"
+                    string type = "nrf52-nvmc"
+                    string size = "0x1000"
+                }
+                def "nrfx_ppi"
+                {
+                    string address = "0x4001f000"
+                    string size = "0x1000"
+                    string type = "nrf52-ppi"
+                }
+                def "nrfx_mwu"
+                {
+                    string address = "0x40020000"
+                    string size = "0x1000"
+                    string type = "nrf52-mwu"
+                    int[] interrupts = [32]
+                }
+                def "nrfx_cc310"
+                {
+                    string address = "0x5002a000"
+                    string type = "arm-cc310"
+                    string size = "0x1000"
+                }
+                # nRF52840 ECB (AES-ECB single-block encrypt), distinct from the CryptoCell
+                # AES-CCM engine above (T-0254). ECB = NVIC IRQ 14.
+                def "nrfx_ecb"
+                {
+                    string address = "0x4000e000"
+                    string size = "0x1000"
+                    string type = "nrf52-ecb"
+                    int[] interrupts = [14]
+                }
+                def "flash"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                def "ficr"
+                {
+                    string address = "0x10000000"
+                    string type = "nrf52-ficr"
+                    string size = "0x1000"
+                }
+                def "uicr"
+                {
+                    string address = "0x10001000"
+                    string type = "nrf52-uicr"
+                    string size = "0x1000"
+                }
+                def "sram"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                # OT-EPIC-A / A4: UARTE0 is the console — a -serial CharBackend frontend (compiler
+                # emits chardev="0" → serial0 → uart_buffer). ot-cli-ftd drives its CLI over UARTE0.
+                def "uarte0"
+                {
+                    string address = "0x40002000"
+                    string size = "0x1000"
+                    string type = "nrf52-uarte"
+                    # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
+                    # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
+                    # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
+                    # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
+                    int[] interrupts = [2]
+                }
+            }
+        }
+                def "node2"
+        {
+            int node_id = 2
+            string virtmcu:firmware_slot = "node2"
+            string virtmcu:console = "uarte0"
+            string type = "arm-generic-fdt"
+            string builder = "manifest-qom"
+            string mcu = "nordic/nrf52840"
+            def "cpus"
+            {
+                def "cpu0"
+                {
+                }
+            }
+            def "peripherals"
+            {
+                def "radio0"
+                {
+                    string address = "0x40001000"
+                    string debug = "true"
+                    string link_name = "sim_rf_line"
+                    string node_id = "2"
+                    string size = "0x1000"
+                    string transport = "hub0"
+                    string type = "nrf52840-radio"
+                    # RADIO_IRQn = NVIC IRQ 1 (nRF52840) — nrf_802154's interrupt-driven RX/TX-done ISR.
+                    int[] interrupts = [1]
+                }
+                def "nrfx_timer0"
+                {
+                    string address = "0x40008000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    # TIMER0_IRQn = NVIC IRQ 8. nrf_802154 uses TIMER0 as its high-precision timer,
+                    # captured (TASKS_CAPTURE) via a PPI channel from the RTC2 LP-timer COMPARE for
+                    # LP<->HP sync. It must be a real nrf52-timer (not a renode stub) so TASKS_CAPTURE
+                    # latches a running counter — the value nrf_802154_lp_timer_sync reads. (T-0412)
+                    int[] interrupts = [8]
+                }
+                # OT-EPIC-B radio-timing cluster: the nrf_802154 driver wires RADIO events ->
+                # PPI -> TIMER1/EGU3 tasks for frame timing, ACK IFS and CCA windows during
+                # nrf_802154_core_init. These are now LIVE models (Event Fabric, RFC-0027), not
+                # inert stubs: TIMER1 (core/ACK timing, IRQ 9), TIMER2 (PSDU counter, IRQ 10) and
+                # EGU3 (SWI3_EGU3) drive the real PPI interconnect below. EGU's INTEN->SWI IRQ is
+                # deferred in the model (polling path only), so EGU3 binds no interrupt line.
+                def "nrfx_timer1"
+                {
+                    string address = "0x40009000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [9]
+                }
+                def "nrfx_timer2"
+                {
+                    string address = "0x4000a000"
+                    string size = "0x1000"
+                    string type = "nrf52-timer"
+                    int[] interrupts = [10]
+                }
+                def "nrfx_egu3"
+                {
+                    string address = "0x40017000"
+                    string size = "0x1000"
+                    string type = "nrf52-egu"
+                }
+                # OT-EPIC-A: UART init configures its TX/RX/CTS/RTS pins via GPIO P0
+                # (P0 @ 0x50000000, P1 @ 0x50000300 — both within this 4 KiB window).
+                # Boot-to-prompt only needs non-faulting pin-config MMIO (no input polling).
+                def "nrfx_gpio0"
+                {
+                    string address = "0x50000000"
+                    string type = "nrf52-gpio"
+                    string size = "0x1000"
+                }
+                def "nrfx_clock"
+                {
+                    string address = "0x40000000"
+                    string type = "nrf52-clock"
+                    string size = "0x1000"
+                    # POWER_CLOCK_IRQn = NVIC IRQ 0 (nRF52840). ot-cli-ftd's nrfx nrf_drv_clock is
+                    # interrupt-driven: it waits for the POWER_CLOCK ISR on HFCLKSTARTED before
+                    # nrf_802154 enables the radio. Without this line the clock IRQ never reaches the
+                    # CPU and radio init stalls before its first RADIO write (nodes never form a mesh).
+                    int[] interrupts = [0]
+                }
+                def "nrfx_rtc2"
+                {
+                    string address = "0x40024000"
+                    string size = "0x1000"
+                    string type = "nrf52-rtc"
+                    int[] interrupts = [36]
+                }
+                # nrf52-temp (BEH-TEMP-MEASURE): TASKS_START synchronously latches EVENTS_DATARDY +
+                # a deterministic measurement (RFC-0008 — no timer/wall-clock). Interrupt-driven
+                # completion (INTENSET -> TEMP IRQ) is deferred in the model (polling path only,
+                # BEHAVIOR.md "Deferred"), so no `interrupts` binding here.
+                def "nrfx_temp"
+                {
+                    string address = "0x4000c000"
+                    string analog_bindings = "die_temp=die_temp"
+                    string link_name = "temp_analog"
+                    string type = "nrf52-temp"
+                    string size = "0x1000"
+                }
+                def "nrfx_rng"
+                {
+                    string address = "0x4000D000"
+                    string type = "nrf52-rng"
+                    string size = "0x1000"
+                    int[] interrupts = [13]
+                }
+                def "nrfx_egu0"
+                {
+                    string address = "0x40014000"
+                    string type = "nrf52-egu"
+                    string size = "0x1000"
+                }
+                def "nrfx_nvmc"
+                {
+                    string address = "0x4001e000"
+                    string type = "nrf52-nvmc"
+                    string size = "0x1000"
+                }
+                def "nrfx_ppi"
+                {
+                    string address = "0x4001f000"
+                    string size = "0x1000"
+                    string type = "nrf52-ppi"
+                }
+                def "nrfx_mwu"
+                {
+                    string address = "0x40020000"
+                    string size = "0x1000"
+                    string type = "nrf52-mwu"
+                    int[] interrupts = [32]
+                }
+                def "nrfx_cc310"
+                {
+                    string address = "0x5002a000"
+                    string type = "arm-cc310"
+                    string size = "0x1000"
+                }
+                # nRF52840 ECB (AES-ECB single-block encrypt), distinct from the CryptoCell
+                # AES-CCM engine above (T-0254). ECB = NVIC IRQ 14.
+                def "nrfx_ecb"
+                {
+                    string address = "0x4000e000"
+                    string size = "0x1000"
+                    string type = "nrf52-ecb"
+                    int[] interrupts = [14]
+                }
+                def "flash"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                def "ficr"
+                {
+                    string address = "0x10000000"
+                    string type = "nrf52-ficr"
+                    string size = "0x1000"
+                }
+                def "uicr"
+                {
+                    string address = "0x10001000"
+                    string type = "nrf52-uicr"
+                    string size = "0x1000"
+                }
+                def "sram"
+                {
+                    string type = "Memory.MappedMemory"
+                }
+                # OT-EPIC-A / A4: UARTE0 is the console — a -serial CharBackend frontend (compiler
+                # emits chardev="0" → serial0 → uart_buffer). ot-cli-ftd drives its CLI over UARTE0.
+                def "uarte0"
+                {
+                    string address = "0x40002000"
+                    string size = "0x1000"
+                    string type = "nrf52-uarte"
+                    # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
+                    # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
+                    # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
+                    # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
+                    int[] interrupts = [2]
+                }
+            }
+        }
+            }
+    def "topology"
+    {
+        string interleaving = "fast"
+        uint64 physics_step_period_ns = 1000000
+        uint64 sample_period_ns = 1000000
+        def "links"
+        {
+            def "sim_rf_line"
+            {
+                rel nodes = [</world/nodes/node0>, </world/nodes/node1>, </world/nodes/node2>]
+                string type = "rf802154"
+                string rx_decision = "modem_802154"
+                int attenuation_db = 0
+                int[] attenuation_db_matrix = [0, 10, 120, 10, 0, 10, 120, 10, 0]
+            }
+            def "temp_analog"
+            {
+                rel nodes = [</world/nodes/node0>, </world/nodes/node1>, </world/nodes/node2>]
+                string type = "physics-sensor"
+                string latency = "fixed 0"
+                bool allow_undriven = true
+                def "channels"
+                {
+                    def "die_temp"
+                    {
+                        string quantity = "temperature"
+                        string unit = "Cel"
+                        double range_min = -40.0
+                        double range_max = 85.0
+                        uint64 period_ns = 1000000
+                        token reconstruction = "hold"
+                    }
+                }
+            }
+        }
+    }
+}

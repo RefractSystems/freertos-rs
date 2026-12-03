@@ -1,0 +1,322 @@
+#usda 1.0
+# Cross-architecture 2-node FreeRTOS world: Nordic nRF52840 (ARM Cortex-M4F, node0) +
+# Espressif ESP32-C6 (RISC-V RV32IMAC, node1) sharing an IEEE 802.15.4 radio link (sim_rf_thread_mv_0).
+# Composes from worlds/mcus/nordic/nrf52840.usda and worlds/mcus/espressif/esp32c6.usda.
+def "world"
+{
+    def "nodes"
+    {
+        def "node0" (
+            references = @mcus/nordic/nrf52840.usda@</mcu/nrf52840>
+        )
+        {
+            int node_id = 0
+            string virtmcu:firmware_slot = "node0"
+            over "peripherals"
+            {
+                over "radio0"
+                {
+                    string debug = "true"
+                    string link_name = "sim_rf_thread_mv_0"
+                    string node_id = "0"
+                    string transport = "hub0"
+                }
+            }
+        }
+        def "node1" (
+            references = @mcus/espressif/esp32c6.usda@</mcu/esp32c6>
+        )
+        {
+            int node_id = 1
+            string virtmcu:firmware_slot = "node1"
+            over "cpus"
+            {
+                over "cpu0"
+                {
+                    string riscv_resetvec = "0x40800000"
+                    string riscv_local_irq_mask = "0xffffff76"
+                }
+            }
+            over "peripherals"
+            {
+                def "lp_ram"
+                {
+                    string address = "0x50000000"
+                    string size = "0x00004000"
+                    string type = "Memory.MappedMemory"
+                }
+                def "mem_monitor"
+                {
+                    string address = "0x60092000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-mem-monitor"
+                }
+                def "pau"
+                {
+                    string address = "0x60093000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-pau"
+                }
+                def "hp_sys"
+                {
+                    string address = "0x60095000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-hp-sys"
+                }
+                def "tee"
+                {
+                    string address = "0x60098000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-tee"
+                }
+                def "hp_apm"
+                {
+                    string address = "0x60099000"
+                    string size = "0x00000800"
+                    string type = "esp32c6-hp-apm"
+                }
+                def "lp_apm0"
+                {
+                    string address = "0x60099800"
+                    string size = "0x00000800"
+                    string type = "esp32c6-lp-apm0"
+                }
+                def "modem_syscon"
+                {
+                    string address = "0x600a9800"
+                    string size = "0x00001000"
+                    string type = "esp32c6-modem-syscon"
+                }
+                def "pmu"
+                {
+                    string address = "0x600b0000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-pmu"
+                }
+                def "lp_clkrst"
+                {
+                    string address = "0x600b0400"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-clkrst"
+                }
+                def "efuse"
+                {
+                    string address = "0x600b0800"
+                    string size = "0x00000400"
+                    string type = "esp32c6-efuse"
+                }
+                def "lp_timer"
+                {
+                    string address = "0x600b0c00"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-timer"
+                }
+                def "lp_aon"
+                {
+                    string address = "0x600b1000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-aon"
+                }
+                def "lp_uart"
+                {
+                    string address = "0x600b1400"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-uart"
+                }
+                def "lp_i2c0"
+                {
+                    string address = "0x600b1800"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-i2c0"
+                }
+                def "lp_wdt"
+                {
+                    string address = "0x600b1c00"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-wdt"
+                }
+                def "lp_io"
+                {
+                    string address = "0x600b2000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-io"
+                }
+                def "lp_i2c_ana_mst"
+                {
+                    string address = "0x600b2400"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-i2c-ana-mst"
+                }
+                def "lp_peri"
+                {
+                    string address = "0x600b2800"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-peri"
+                }
+                def "lp_ana"
+                {
+                    string address = "0x600b2c00"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-ana"
+                }
+                def "lp_tee"
+                {
+                    string address = "0x600b3400"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-tee"
+                }
+                def "lp_apm"
+                {
+                    string address = "0x600b3800"
+                    string size = "0x00000400"
+                    string type = "esp32c6-lp-apm"
+                }
+                def "otp_debug"
+                {
+                    string address = "0x600b3c00"
+                    string size = "0x00001000"
+                    string type = "esp32c6-otp-debug"
+                }
+                def "trace"
+                {
+                    string address = "0x600c0000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-trace"
+                }
+                def "assist_debug"
+                {
+                    string address = "0x600c2000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-assist-debug"
+                }
+                def "apb_saradc"
+                {
+                    string address = "0x6000e000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-apb-saradc"
+                }
+                def "modem_lpcon"
+                {
+                    string address = "0x600af000"
+                    string size = "0x00000800"
+                    string type = "esp32c6-modem-lpcon"
+                }
+                def "extmem"
+                {
+                    string address = "0x600c8000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-extmem"
+                }
+                def "spimem1"
+                {
+                    string address = "0x60003000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-spimem"
+                }
+                def "spi0"
+                {
+                    string address = "0x60002000"
+                    string size = "0x00001000"
+                    string address2 = "0x42000000"
+                    string size2 = "0x01000000"
+                    string type = "esp32c6-spi0"
+                }
+                def "timg1"
+                {
+                    string address = "0x60009000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-timg0"
+                }
+                def "timg0"
+                {
+                    string address = "0x60008000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-timg0"
+                }
+                def "systimer"
+                {
+                    string address = "0x6000a000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-systimer"
+                }
+                def "intmtrx"
+                {
+                    string address = "0x60010000"
+                    string size = "0x00001000"
+                    string address2 = "0x600c5000"
+                    string size2 = "0x00001000"
+                    string type = "esp32c6-intmtrx"
+                }
+                def "plic_mx"
+                {
+                    string address = "0x20001000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-plic-mx"
+                }
+                def "i2c_ana_mst"
+                {
+                    string address = "0x600af800"
+                    string size = "0x00000400"
+                    string type = "esp32c6-i2c-ana-mst"
+                }
+                def "dma"
+                {
+                    string address = "0x60080000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-dma"
+                }
+                def "aes"
+                {
+                    string address = "0x60088000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-aes"
+                }
+                def "sha"
+                {
+                    string address = "0x60089000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-sha"
+                }
+                def "usb_device"
+                {
+                    string address = "0x6000f000"
+                    string size = "0x00000400"
+                    string type = "esp32c6-usb-device"
+                }
+                def "ieee802154"
+                {
+                    string address = "0x600A3000"
+                    string size = "0x00001000"
+                    string type = "esp32c6-ieee802154"
+                    string link_name = "sim_rf_thread_mv_0"
+                    string node_id = "1"
+                    string transport = "hub0"
+                }
+                def "phy_bb_bt"
+                {
+                    string address = "0x600a4000"
+                    string size = "0x00005000"
+                    string type = "Memory.MappedMemory"
+                }
+            }
+        }
+    }
+    def "topology"
+    {
+        string interleaving = "thorough"
+        def "links"
+        {
+            def "sim_rf_thread_mv_0"
+            {
+                rel nodes = [</world/nodes/node0>, </world/nodes/node1>]
+                string type = "rf802154"
+            }
+            def "sim_can_0"
+            {
+                rel nodes = [</world/nodes/node1>]
+                string type = "canfd"
+                string standard = "can-2.0b"
+            }
+        }
+    }
+}
