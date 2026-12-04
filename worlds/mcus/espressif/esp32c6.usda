@@ -15,6 +15,7 @@ def "mcu"
             def "cpu0"
             {
                 string riscv_resetvec = "0x40800000"
+                string riscv_local_irq_mask = "0xffffff76"
             }
         }
         def "peripherals"
