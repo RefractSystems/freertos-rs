@@ -8,6 +8,7 @@ def "mcu"
         string mcu = "espressif/esp32c6"
         string builder = "manifest-qom"
         string type = "riscv-generic-fdt"
+        string console = "sim/uart/0"
         string virtmcu:console = "uart0"
         def "cpus"
         {

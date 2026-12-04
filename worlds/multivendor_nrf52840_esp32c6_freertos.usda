@@ -29,6 +29,7 @@ def "world"
         {
             int node_id = 1
             string virtmcu:firmware_slot = "node1"
+            string console = "sim/uart/1"
             over "cpus"
             {
                 over "cpu0"

@@ -8,6 +8,7 @@ def "world"
         {
             int node_id = 0
             string virtmcu:firmware_slot = "node0"
+            string console = "sim/uart/0"
             string virtmcu:console = "uarte0"
             string type = "arm-generic-fdt"
             string builder = "manifest-qom"
@@ -194,6 +195,7 @@ def "world"
         {
             int node_id = 1
             string virtmcu:firmware_slot = "node1"
+            string console = "sim/uart/1"
             string virtmcu:console = "uarte0"
             string type = "arm-generic-fdt"
             string builder = "manifest-qom"
@@ -380,6 +382,7 @@ def "world"
         {
             int node_id = 2
             string virtmcu:firmware_slot = "node2"
+            string console = "sim/uart/2"
             string virtmcu:console = "uarte0"
             string type = "arm-generic-fdt"
             string builder = "manifest-qom"

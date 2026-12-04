@@ -8,6 +8,7 @@ def "mcu"
         string mcu = "nordic/nrf52840"
         string builder = "manifest-qom"
         string type = "arm-generic-fdt"
+        string console = "sim/uart/0"
         string virtmcu:console = "uarte0"
         def "cpus"
         {
