@@ -93,7 +93,7 @@
         "1": "build/node_rx_mv_rs.elf"
       },
       "timeout_vtime_ms": 200,
-      "pass_regex": "(?s)SENDER_TX_ACKED=1",
+      "pass_regex": "(?s)SENDER_TX_ACKED=01",
       "pass_node_slot": "node0",
       "pass_target": "uarte0",
       "fail_regex": "SENDER_TX_ERR|SENDER_TX_NOACK|HardFault|UsageFault|BusFault|MemManage",

@@ -19,7 +19,7 @@ def Scope "scenario"
             custom string kind = "pass"
             custom string node_slot = "node0"
             custom string target = "uarte0"
-            custom string regex = "(?s)SENDER_TX_ACKED=1"
+            custom string regex = "(?s)SENDER_TX_ACKED=01"
         }
         def Scope "fail_guard"
         {
