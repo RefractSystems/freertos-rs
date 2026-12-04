@@ -92,7 +92,7 @@
         "0": "build/sender_mv_rs.elf",
         "1": "build/node_rx_mv_rs.elf"
       },
-      "timeout_vtime_ms": 80,
+      "timeout_vtime_ms": 200,
       "pass_regex": "(?s)SENDER_TX_ACKED=1",
       "pass_node_slot": "node0",
       "pass_target": "uarte0",

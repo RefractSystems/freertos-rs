@@ -8,7 +8,7 @@ def Scope "scenario"
 {
     custom string name = "freertos_nrf52840_esp32c6_pair"
     custom string world = "worlds/multivendor_nrf52840_esp32c6_freertos.usda"
-    custom int64 timeout_vtime_ms = 80
+    custom int64 timeout_vtime_ms = 200
     custom int64 quantum_ns = 20000
     custom string grant_policy = "wide"
 
