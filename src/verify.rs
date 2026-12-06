@@ -7,7 +7,7 @@ mod kani_proofs {
     use crate::ffi::{cstr_bytes, write_out_ptr};
     use crate::heap::{KernelHeap, HEAP_U64_WORDS};
     use crate::kernel::GenHandle;
-    use crate::list::{IndexList, ListId, TaskNode, MAX_TASKS};
+    use crate::list::{IndexList, ListId, ListNode, MAX_TASKS};
     use crate::queue::QueueSlot;
 
     #[kani::proof]
@@ -99,26 +99,17 @@ mod kani_proofs {
     #[kani::proof]
     #[kani::unwind(6)]
     fn verify_index_list_push_remove_bounded() {
-        let mut nodes = [TaskNode::empty(); MAX_TASKS];
+        let mut nodes = [ListNode::new(); MAX_TASKS];
         let mut list = IndexList::new();
         let s0: usize = kani::any();
         let s1: usize = kani::any();
         kani::assume(s0 < MAX_TASKS && s1 < MAX_TASKS && s0 != s1);
 
-        list.push_back(&mut nodes, s0, ListId::Ready);
-        list.push_back(&mut nodes, s1, ListId::Ready);
-        kani::assert(
-            list.pop_front(&mut nodes, ListId::Ready) == Some(s0),
-            "FIFO first",
-        );
-        kani::assert(
-            list.pop_front(&mut nodes, ListId::Ready) == Some(s1),
-            "FIFO second",
-        );
-        kani::assert(
-            list.pop_front(&mut nodes, ListId::Ready).is_none(),
-            "drained",
-        );
+        list.push_back(&mut nodes, s0, ListId::Ready(0));
+        list.push_back(&mut nodes, s1, ListId::Ready(0));
+        kani::assert(list.pop_front(&mut nodes) == Some(s0), "FIFO first");
+        kani::assert(list.pop_front(&mut nodes) == Some(s1), "FIFO second");
+        kani::assert(list.pop_front(&mut nodes).is_none(), "drained");
     }
 
     #[kani::proof]

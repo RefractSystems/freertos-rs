@@ -58,7 +58,7 @@ pub unsafe fn write_out_ptr<T>(out: *mut T, value: T) -> bool {
     true
 }
 
-unsafe fn cstr_bytes(pc_name: *const c_char) -> [u8; 16] {
+pub(crate) unsafe fn cstr_bytes(pc_name: *const c_char) -> [u8; 16] {
     let mut buf = [0u8; 16];
     if pc_name.is_null() {
         return buf;
