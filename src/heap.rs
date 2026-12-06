@@ -104,6 +104,28 @@ impl KernelHeap {
         Some((offset_u64, need_u64))
     }
 
+    /// Allocates at least `bytes` bytes (8-byte aligned), returning the `u64` heap offset.
+    pub fn alloc_bytes(&mut self, bytes: usize) -> Option<usize> {
+        if bytes == 0 {
+            return None;
+        }
+        let words_u32 = bytes.div_ceil(4);
+        self.alloc_u32_words(words_u32).map(|(offset, _)| offset)
+    }
+
+    /// Returns the total free heap size in bytes.
+    #[must_use]
+    pub fn free_bytes(&self) -> usize {
+        if !self.initialized {
+            return HEAP_U64_WORDS.saturating_mul(8);
+        }
+        self.blocks
+            .iter()
+            .filter(|b| b.active && !b.used)
+            .map(|b| b.len_u64.saturating_mul(8))
+            .sum()
+    }
+
     /// Frees the allocated block at `offset_u64` and coalesces adjacent free blocks.
     pub fn free(&mut self, offset_u64: usize) -> bool {
         self.ensure_init();

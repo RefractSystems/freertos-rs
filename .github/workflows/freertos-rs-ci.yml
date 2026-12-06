@@ -2,6 +2,8 @@
 name: freertos-rs-virtmcu-ci
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
   pull_request:
   push:
     branches: [main]
@@ -16,7 +18,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: dtolnay/rust-toolchain@stable
         with:
+          components: clippy, rustfmt
           targets: thumbv7em-none-eabihf,riscv32imac-unknown-none-elf
+      - run: cargo fmt --check
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release --target thumbv7em-none-eabihf
@@ -35,6 +39,35 @@ jobs:
           path: build/*.elf
           if-no-files-found: error
 
+  kani-fast-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Run fast Kani proof suite
+        uses: model-checking/kani-github-action@v1
+        with:
+          kani-version: "0.61.0"
+          args: "--features kani --harness verify_gen_handle_roundtrip_and_invalid_rejected --harness verify_ffi_pointer_helpers_null_safe --harness verify_index_list_push_remove_bounded --default-unwind 4"
+
+  deep-verification-nightly:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Run deep Kani proof suite
+        uses: model-checking/kani-github-action@v1
+        with:
+          kani-version: "0.61.0"
+          args: "--features kani --default-unwind 16"
+      - name: Run Verus invariant proofs
+        run: |
+          VERUS_VERSION="0.2025.04.12.71e153e"
+          curl -fsSL "https://github.com/verus-lang/verus/releases/download/release/${VERUS_VERSION}/verus-${VERUS_VERSION}-x86-linux.zip" -o /tmp/verus.zip
+          unzip -q /tmp/verus.zip -d /tmp/verus
+          /tmp/verus/verus-x86-linux/verus verus/kernel_invariants.rs
+
   virtmcu-nrf52840-parity:
     needs: rust-unit-and-cross-compile
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
@@ -48,13 +81,13 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - name: Run freertos-rs on nRF52840 in VirtMCU
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -75,13 +108,13 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - name: Run freertos-rs stack-guard fault check in VirtMCU
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -102,13 +135,13 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - name: Run freertos-rs on ESP32-C6 in VirtMCU
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -129,13 +162,13 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - name: Run 3-board nRF52840 packet-relay demo in VirtMCU
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -158,13 +191,13 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - name: Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU
-        uses: RefractSystems/virtmcu-ci@a5315986395b8f37a3593fc00b58beae980fae86 # v1
+        uses: RefractSystems/virtmcu-ci@b363f2185d3a9698abec3fd221cacc6961391178 # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}

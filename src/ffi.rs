@@ -12,13 +12,29 @@ use crate::port;
 use crate::queue::QueueKind;
 use crate::sync::KernelLock;
 use crate::types::{
-    BaseType, QueueHandle, StackType, StaticQueue, StaticTask, TaskFunction, TaskHandle, TickType,
-    UBaseType, PD_FALSE, PD_TRUE,
+    BaseType, EventBits, EventGroupHandle, QueueHandle, StackType, StaticEventGroup, StaticQueue,
+    StaticTask, TaskFunction, TaskHandle, TickType, UBaseType, PD_FALSE, PD_TRUE,
 };
+
+#[repr(transparent)]
+struct HeapBacking(core::cell::UnsafeCell<[u64; HEAP_U64_WORDS]>);
+
+// SAFETY: Disjoint sub-ranges are allocated under `HEAP_META`'s `KernelLock`.
+unsafe impl Sync for HeapBacking {}
+
+impl HeapBacking {
+    const fn new() -> Self {
+        Self(core::cell::UnsafeCell::new([0; HEAP_U64_WORDS]))
+    }
+
+    fn base_ptr(&self) -> *mut u64 {
+        self.0.get().cast::<u64>()
+    }
+}
 
 static KERNEL: KernelLock<KernelState> = KernelLock::new(KernelState::new());
 static HEAP_META: KernelLock<KernelHeap> = KernelLock::new(KernelHeap::new());
-static HEAP_MEM: KernelLock<[u64; HEAP_U64_WORDS]> = KernelLock::new([0; HEAP_U64_WORDS]);
+static HEAP_MEM: HeapBacking = HeapBacking::new();
 
 fn gen_to_task_handle(handle: GenHandle) -> TaskHandle {
     TaskHandle(usize::try_from(handle.to_raw_u32()).map_or(null_mut(), |v| v as *mut c_void))
@@ -27,6 +43,19 @@ fn gen_to_task_handle(handle: GenHandle) -> TaskHandle {
 fn task_handle_to_gen(handle: TaskHandle) -> Option<GenHandle> {
     let raw = u32::try_from(handle.0 as usize).ok()?;
     GenHandle::from_raw_u32(raw).ok()
+}
+
+/// Writes `value` into an optional non-null C output pointer.
+///
+/// # Safety
+/// If `out` is non-null, it must be aligned, dereferenceable, and uniquely writable.
+pub unsafe fn write_out_ptr<T>(out: *mut T, value: T) -> bool {
+    if out.is_null() {
+        return false;
+    }
+    // SAFETY: Caller guarantees `out` is aligned, dereferenceable, and uniquely writable.
+    unsafe { *out = value };
+    true
 }
 
 unsafe fn cstr_bytes(pc_name: *const c_char) -> [u8; 16] {
@@ -49,6 +78,7 @@ unsafe fn cstr_bytes(pc_name: *const c_char) -> [u8; 16] {
 
 unsafe extern "C" {
     fn vApplicationStackOverflowHook(x_task: TaskHandle, pc_task_name: *const c_char);
+    fn vApplicationMallocFailedHook();
 }
 
 struct TaskStackSpec {
@@ -105,15 +135,12 @@ pub unsafe extern "C" fn xTaskCreate(
     let Some((offset_u64, len_u64)) = HEAP_META.lock().alloc_u32_words(stack_words) else {
         return PD_FALSE;
     };
-    let stack_base = {
-        let mut mem = HEAP_MEM.lock();
-        let Some(slice) = mem.get_mut(offset_u64) else {
-            drop(mem);
-            HEAP_META.lock().free(offset_u64);
-            return PD_FALSE;
-        };
-        core::ptr::from_mut(slice) as usize
-    };
+    if offset_u64 >= HEAP_U64_WORDS {
+        HEAP_META.lock().free(offset_u64);
+        return PD_FALSE;
+    }
+    // SAFETY: `offset_u64 < HEAP_U64_WORDS` and `HEAP_META` grants exclusive ownership of the range.
+    let stack_base = unsafe { HEAP_MEM.base_ptr().add(offset_u64) as usize };
     let stack_top = stack_base.saturating_add(len_u64.saturating_mul(8));
     let Ok(handle) = register_task_with_stack(
         &name,
@@ -227,6 +254,47 @@ unsafe extern "C" fn idle_task_entry(_arg: *mut c_void) {
     }
 }
 
+/// Opaque `FreeRTOS` `TimerHandle_t`.
+#[repr(transparent)]
+#[derive(Copy, Clone)]
+pub struct TimerHandle(pub *mut c_void);
+
+/// Opaque `FreeRTOS` `StaticTimer_t`.
+#[repr(C)]
+pub struct StaticTimer {
+    _opaque: [usize; 6],
+}
+
+/// `FreeRTOS` `TimerCallbackFunction_t`.
+pub type TimerCallback = Option<unsafe extern "C" fn(TimerHandle)>;
+
+fn gen_to_timer_handle(h: GenHandle) -> TimerHandle {
+    TimerHandle(h.to_raw_u32() as usize as *mut c_void)
+}
+
+fn timer_handle_to_gen(h: TimerHandle) -> Option<GenHandle> {
+    let raw = u32::try_from(h.0 as usize).ok()?;
+    GenHandle::from_raw_u32(raw).ok()
+}
+
+extern "C" fn timer_service_entry(_arg: *mut c_void) {
+    loop {
+        let due = KERNEL.lock().pop_due_timer();
+        if let Some((h, cb_addr)) = due {
+            if cb_addr != 0 {
+                // SAFETY: `cb_addr` is a `TimerCallback` function pointer stored at timer creation.
+                let cb: unsafe extern "C" fn(TimerHandle) =
+                    unsafe { core::mem::transmute(cb_addr) };
+                // SAFETY: `cb` is invoked in task context without holding `KERNEL`.
+                unsafe { cb(gen_to_timer_handle(h)) };
+            }
+        } else {
+            KERNEL.lock().block_timer_service_task();
+            port::yield_port();
+        }
+    }
+}
+
 /// Starts the `FreeRTOS` preemptive scheduler.
 ///
 /// # Safety
@@ -246,6 +314,26 @@ pub unsafe extern "C" fn vTaskStartScheduler() {
             null_mut(),
         )
     };
+    let has_timers = KERNEL.lock().has_any_timer();
+    if has_timers {
+        let mut svc_handle: TaskHandle = TaskHandle(null_mut());
+        // SAFETY: Creates the FreeRTOS timer service task at priority 2 when timers exist.
+        let _tmr_created = unsafe {
+            xTaskCreate(
+                Some(timer_service_entry),
+                c"Tmr Svc".as_ptr(),
+                512,
+                null_mut(),
+                2,
+                &raw mut svc_handle,
+            )
+        };
+        if task_handle_to_gen(svc_handle)
+            .is_some_and(|h| KERNEL.lock().register_timer_service_task(h).is_err())
+        {
+            return;
+        }
+    }
     let first_sp_ptr = {
         let mut k = KERNEL.lock();
         if k.start_scheduler().is_err() {
@@ -469,6 +557,77 @@ pub unsafe extern "C" fn xQueueGenericCreateStatic(
     unsafe { xQueueGenericCreate(ux_queue_length, ux_item_size, uc_queue_type) }
 }
 
+/// Executes a closure with exclusive access to the global [`KernelState`].
+pub fn with_kernel<R>(f: impl FnOnce(&mut KernelState) -> R) -> R {
+    let mut k = KERNEL.lock();
+    f(&mut k)
+}
+
+/// Sends `item` to queue `h` from task context, yielding until sent or timeout.
+pub fn queue_send_blocking(
+    h: GenHandle,
+    item: &[u8],
+    ticks_to_wait: TickType,
+    send_to_front: bool,
+) -> bool {
+    let mut k = KERNEL.lock();
+    loop {
+        let prev_slot = k.current_task_slot();
+        match k.queue_send(h, item, ticks_to_wait, send_to_front) {
+            Ok(crate::queue::QueueOutcome::Completed) => {
+                let preempt =
+                    k.current_task_slot() != prev_slot || k.has_higher_ready_than_current();
+                drop(k);
+                if preempt {
+                    port::yield_port();
+                }
+                return true;
+            }
+            Ok(crate::queue::QueueOutcome::Blocked) => {
+                drop(k);
+                port::yield_port();
+                k = KERNEL.lock();
+            }
+            Err(_) => {
+                drop(k);
+                return false;
+            }
+        }
+    }
+}
+
+/// Receives into `buf` from queue `h` in task context, yielding until received or timeout.
+pub fn queue_receive_blocking(h: GenHandle, buf: &mut [u8], ticks_to_wait: TickType) -> bool {
+    let mut k = KERNEL.lock();
+    let is_mutex = k.queue_kind(h) == Some(crate::queue::QueueKind::Mutex);
+    loop {
+        let prev_slot = k.current_task_slot();
+        match k.queue_receive(h, buf, ticks_to_wait) {
+            Ok(crate::queue::QueueOutcome::Completed) => {
+                let preempt =
+                    k.current_task_slot() != prev_slot || k.has_higher_ready_than_current();
+                drop(k);
+                if preempt {
+                    port::yield_port();
+                }
+                return true;
+            }
+            Ok(crate::queue::QueueOutcome::Blocked) => {
+                drop(k);
+                port::yield_port();
+                if is_mutex {
+                    return true;
+                }
+                k = KERNEL.lock();
+            }
+            Err(_) => {
+                drop(k);
+                return false;
+            }
+        }
+    }
+}
+
 /// Sends an item to a `FreeRTOS` queue from task context.
 ///
 /// # Safety
@@ -484,7 +643,7 @@ pub unsafe extern "C" fn xQueueGenericSend(
     let Some(h) = queue_handle_to_gen(x_queue) else {
         return PD_FALSE;
     };
-    let mut k = KERNEL.lock();
+    let k = KERNEL.lock();
     let Some(item_size) = k.queue_item_size(h) else {
         return PD_FALSE;
     };
@@ -497,27 +656,11 @@ pub unsafe extern "C" fn xQueueGenericSend(
         unsafe { core::slice::from_raw_parts(pv_item_to_queue.cast::<u8>(), item_size) }
     };
     let send_to_front = x_copy_position == 1;
-    loop {
-        let prev_slot = k.current_task_slot();
-        match k.queue_send(h, slice, x_ticks_to_wait, send_to_front) {
-            Ok(crate::queue::QueueOutcome::Completed) => {
-                let preempt = k.current_task_slot() != prev_slot;
-                drop(k);
-                if preempt {
-                    port::yield_port();
-                }
-                return PD_TRUE;
-            }
-            Ok(crate::queue::QueueOutcome::Blocked) => {
-                drop(k);
-                port::yield_port();
-                k = KERNEL.lock();
-            }
-            Err(_) => {
-                drop(k);
-                return PD_FALSE;
-            }
-        }
+    drop(k);
+    if queue_send_blocking(h, slice, x_ticks_to_wait, send_to_front) {
+        PD_TRUE
+    } else {
+        PD_FALSE
     }
 }
 
@@ -575,7 +718,7 @@ pub unsafe extern "C" fn xQueueReceive(
     let Some(h) = queue_handle_to_gen(x_queue) else {
         return PD_FALSE;
     };
-    let mut k = KERNEL.lock();
+    let k = KERNEL.lock();
     let Some(item_size) = k.queue_item_size(h) else {
         return PD_FALSE;
     };
@@ -587,32 +730,11 @@ pub unsafe extern "C" fn xQueueReceive(
         // SAFETY: Caller guarantees `pv_buffer` is writable for `item_size` bytes.
         unsafe { core::slice::from_raw_parts_mut(pv_buffer.cast::<u8>(), item_size) }
     };
-    let is_mutex = k.queue_kind(h) == Some(crate::queue::QueueKind::Mutex);
-    loop {
-        let prev_slot = k.current_task_slot();
-        match k.queue_receive(h, buf, x_ticks_to_wait) {
-            Ok(crate::queue::QueueOutcome::Completed) => {
-                let preempt = k.current_task_slot() != prev_slot;
-                drop(k);
-                if preempt {
-                    port::yield_port();
-                }
-                return PD_TRUE;
-            }
-            Ok(crate::queue::QueueOutcome::Blocked) => {
-                drop(k);
-                port::yield_port();
-                if is_mutex {
-                    // `give_mutex_for_slot` transfers ownership directly to the woken waiter.
-                    return PD_TRUE;
-                }
-                k = KERNEL.lock();
-            }
-            Err(_) => {
-                drop(k);
-                return PD_FALSE;
-            }
-        }
+    drop(k);
+    if queue_receive_blocking(h, buf, x_ticks_to_wait) {
+        PD_TRUE
+    } else {
+        PD_FALSE
     }
 }
 
@@ -676,4 +798,540 @@ pub unsafe extern "C" fn xQueueSemaphoreTake(
 ) -> BaseType {
     // SAFETY: Zero-size receive takes a semaphore or mutex.
     unsafe { xQueueReceive(x_queue, null_mut(), x_ticks_to_wait) }
+}
+
+/// Creates a `FreeRTOS` software timer in the dormant state.
+///
+/// # Safety
+/// `_pc_timer_name` must be null or NUL-terminated; `px_callback_function` must be valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerCreate(
+    _pc_timer_name: *const c_char,
+    x_timer_period_in_ticks: TickType,
+    x_auto_reload: BaseType,
+    pv_timer_id: *mut c_void,
+    px_callback_function: TimerCallback,
+) -> TimerHandle {
+    let Some(cb) = px_callback_function else {
+        return TimerHandle(null_mut());
+    };
+    let auto_reload = x_auto_reload != PD_FALSE;
+    match KERNEL.lock().create_timer(
+        x_timer_period_in_ticks,
+        auto_reload,
+        pv_timer_id as usize,
+        cb as usize,
+    ) {
+        Ok(h) => gen_to_timer_handle(h),
+        Err(_) => TimerHandle(null_mut()),
+    }
+}
+
+/// Creates a statically allocated `FreeRTOS` software timer in the dormant state.
+///
+/// # Safety
+/// `px_timer_buffer` must be non-null; `px_callback_function` must be valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerCreateStatic(
+    pc_timer_name: *const c_char,
+    x_timer_period_in_ticks: TickType,
+    x_auto_reload: BaseType,
+    pv_timer_id: *mut c_void,
+    px_callback_function: TimerCallback,
+    px_timer_buffer: *mut StaticTimer,
+) -> TimerHandle {
+    if px_timer_buffer.is_null() {
+        return TimerHandle(null_mut());
+    }
+    // SAFETY: Non-null buffer validated; delegate to arena timer allocator.
+    unsafe {
+        xTimerCreate(
+            pc_timer_name,
+            x_timer_period_in_ticks,
+            x_auto_reload,
+            pv_timer_id,
+            px_callback_function,
+        )
+    }
+}
+
+/// Starts or restarts a `FreeRTOS` software timer.
+///
+/// # Safety
+/// `x_timer` must be a valid timer handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerStart(x_timer: TimerHandle, _x_ticks_to_wait: TickType) -> BaseType {
+    let Some(h) = timer_handle_to_gen(x_timer) else {
+        return PD_FALSE;
+    };
+    if KERNEL.lock().start_timer(h).is_ok() {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Stops a `FreeRTOS` software timer.
+///
+/// # Safety
+/// `x_timer` must be a valid timer handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerStop(x_timer: TimerHandle, _x_ticks_to_wait: TickType) -> BaseType {
+    let Some(h) = timer_handle_to_gen(x_timer) else {
+        return PD_FALSE;
+    };
+    if KERNEL.lock().stop_timer(h).is_ok() {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Resets a `FreeRTOS` software timer.
+///
+/// # Safety
+/// `x_timer` must be a valid timer handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerReset(x_timer: TimerHandle, _x_ticks_to_wait: TickType) -> BaseType {
+    let Some(h) = timer_handle_to_gen(x_timer) else {
+        return PD_FALSE;
+    };
+    if KERNEL.lock().reset_timer(h).is_ok() {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Deletes a `FreeRTOS` software timer.
+///
+/// # Safety
+/// `x_timer` must be a valid timer handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTimerDelete(
+    x_timer: TimerHandle,
+    _x_ticks_to_wait: TickType,
+) -> BaseType {
+    let Some(h) = timer_handle_to_gen(x_timer) else {
+        return PD_FALSE;
+    };
+    if KERNEL.lock().delete_timer(h).is_ok() {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Returns the user-supplied `pvTimerID` of a `FreeRTOS` software timer.
+///
+/// # Safety
+/// `x_timer` must be a valid timer handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pvTimerGetTimerID(x_timer: TimerHandle) -> *mut c_void {
+    let Some(h) = timer_handle_to_gen(x_timer) else {
+        return null_mut();
+    };
+    KERNEL
+        .lock()
+        .timer_id(h)
+        .map_or(null_mut(), |id| id as *mut c_void)
+}
+
+fn event_group_handle_to_gen(handle: EventGroupHandle) -> Option<GenHandle> {
+    let raw = u32::try_from(handle.0 as usize).ok()?;
+    GenHandle::from_raw_u32(raw).ok()
+}
+
+fn gen_to_event_group_handle(handle: GenHandle) -> EventGroupHandle {
+    EventGroupHandle(handle.to_raw_u32() as usize as *mut c_void)
+}
+
+fn event_group_block_loop(
+    mut op: impl FnMut(
+        &mut KernelState,
+        bool,
+    ) -> Result<crate::event_groups::EventWaitOutcome, crate::kernel::KernelError>,
+) -> EventBits {
+    let mut k = KERNEL.lock();
+    let mut is_retry = false;
+    loop {
+        let prev_slot = k.current_task_slot();
+        match op(&mut k, is_retry) {
+            Ok(crate::event_groups::EventWaitOutcome::Satisfied(bits)) => {
+                let preempt =
+                    k.current_task_slot() != prev_slot || k.has_higher_ready_than_current();
+                drop(k);
+                if preempt {
+                    port::yield_port();
+                }
+                return bits;
+            }
+            Ok(crate::event_groups::EventWaitOutcome::Blocked) => {
+                drop(k);
+                port::yield_port();
+                is_retry = true;
+                k = KERNEL.lock();
+            }
+            Err(_) => {
+                drop(k);
+                return 0;
+            }
+        }
+    }
+}
+
+/// Creates a new `FreeRTOS` event group in the kernel arena.
+#[unsafe(no_mangle)]
+pub extern "C" fn xEventGroupCreate() -> EventGroupHandle {
+    match KERNEL.lock().create_event_group() {
+        Ok(h) => gen_to_event_group_handle(h),
+        Err(_) => EventGroupHandle(null_mut()),
+    }
+}
+
+/// Creates a new `FreeRTOS` event group backed by caller-provided static storage.
+///
+/// # Safety
+/// `px_event_group_buffer` must be non-null and suitably aligned when provided.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xEventGroupCreateStatic(
+    px_event_group_buffer: *mut StaticEventGroup,
+) -> EventGroupHandle {
+    if px_event_group_buffer.is_null() {
+        return EventGroupHandle(null_mut());
+    }
+    xEventGroupCreate()
+}
+
+/// Sets `ux_bits_to_set` in event group `x_event_group`, waking any matching waiters.
+///
+/// # Safety
+/// `x_event_group` must be a valid event group handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xEventGroupSetBits(
+    x_event_group: EventGroupHandle,
+    ux_bits_to_set: EventBits,
+) -> EventBits {
+    let Some(h) = event_group_handle_to_gen(x_event_group) else {
+        return 0;
+    };
+    let mut k = KERNEL.lock();
+    let Ok(bits) = k.event_group_set_bits(h, ux_bits_to_set) else {
+        return 0;
+    };
+    let preempt = k.has_higher_ready_than_current();
+    drop(k);
+    if preempt {
+        port::yield_port();
+    }
+    bits
+}
+
+/// Clears `ux_bits_to_clear` in event group `x_event_group` and returns the prior bits.
+///
+/// # Safety
+/// `x_event_group` must be a valid event group handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xEventGroupClearBits(
+    x_event_group: EventGroupHandle,
+    ux_bits_to_clear: EventBits,
+) -> EventBits {
+    let Some(h) = event_group_handle_to_gen(x_event_group) else {
+        return 0;
+    };
+    KERNEL
+        .lock()
+        .event_group_clear_bits(h, ux_bits_to_clear)
+        .unwrap_or(0)
+}
+
+/// Waits for `ux_bits_to_wait_for` in `x_event_group`, optionally clearing on exit.
+///
+/// # Safety
+/// `x_event_group` must be a valid event group handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xEventGroupWaitBits(
+    x_event_group: EventGroupHandle,
+    ux_bits_to_wait_for: EventBits,
+    x_clear_on_exit: BaseType,
+    x_wait_for_all_bits: BaseType,
+    x_ticks_to_wait: TickType,
+) -> EventBits {
+    let Some(h) = event_group_handle_to_gen(x_event_group) else {
+        return 0;
+    };
+    event_group_block_loop(|k, is_retry| {
+        k.event_group_wait_bits(
+            h,
+            ux_bits_to_wait_for,
+            x_clear_on_exit != PD_FALSE,
+            x_wait_for_all_bits != PD_FALSE,
+            x_ticks_to_wait,
+            is_retry,
+        )
+    })
+}
+
+/// Atomically sets `ux_bits_to_set` and waits for all `ux_bits_to_wait_for` in `x_event_group`.
+///
+/// # Safety
+/// `x_event_group` must be a valid event group handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xEventGroupSync(
+    x_event_group: EventGroupHandle,
+    ux_bits_to_set: EventBits,
+    ux_bits_to_wait_for: EventBits,
+    x_ticks_to_wait: TickType,
+) -> EventBits {
+    let Some(h) = event_group_handle_to_gen(x_event_group) else {
+        return 0;
+    };
+    event_group_block_loop(|k, is_retry| {
+        k.event_group_sync(
+            h,
+            ux_bits_to_set,
+            ux_bits_to_wait_for,
+            x_ticks_to_wait,
+            is_retry,
+        )
+    })
+}
+
+fn notify_from_isr_inner(
+    x_task_to_notify: TaskHandle,
+    _ux_index_to_notify: UBaseType,
+    ul_value: u32,
+    e_action: u32,
+    pul_previous_notification_value: *mut u32,
+    px_higher_priority_task_woken: *mut BaseType,
+) -> BaseType {
+    let Some(h) = task_handle_to_gen(x_task_to_notify) else {
+        return PD_FALSE;
+    };
+    let mut prev = 0u32;
+    let Ok((updated, woke)) = KERNEL
+        .lock()
+        .notify_task(h, ul_value, e_action, Some(&mut prev))
+    else {
+        return PD_FALSE;
+    };
+    // SAFETY: Caller passed a valid output pointer or NULL.
+    unsafe {
+        write_out_ptr(pul_previous_notification_value, prev);
+    }
+    if woke {
+        // SAFETY: Caller passed a valid output pointer or NULL.
+        unsafe {
+            write_out_ptr(px_higher_priority_task_woken, PD_TRUE);
+        }
+    }
+    if updated {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Sends a direct-to-task notification from task context.
+///
+/// # Safety
+/// `x_task_to_notify` must be a valid task handle; `pul_previous_notification_value` must be null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTaskGenericNotify(
+    x_task_to_notify: TaskHandle,
+    _ux_index_to_notify: UBaseType,
+    ul_value: u32,
+    e_action: u32,
+    pul_previous_notification_value: *mut u32,
+) -> BaseType {
+    let Some(h) = task_handle_to_gen(x_task_to_notify) else {
+        return PD_FALSE;
+    };
+    let mut prev = 0u32;
+    let mut k = KERNEL.lock();
+    let Ok((updated, _woke)) = k.notify_task(h, ul_value, e_action, Some(&mut prev)) else {
+        return PD_FALSE;
+    };
+    let preempt = k.has_higher_ready_than_current();
+    drop(k);
+    if !pul_previous_notification_value.is_null() {
+        // SAFETY: Caller passed a valid output pointer or NULL.
+        unsafe { *pul_previous_notification_value = prev };
+    }
+    if preempt {
+        port::yield_port();
+    }
+    if updated {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
+}
+
+/// Sends a direct-to-task notification from ISR context.
+///
+/// # Safety
+/// `x_task_to_notify` must be a valid task handle; optional output pointers must be null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTaskGenericNotifyFromISR(
+    x_task_to_notify: TaskHandle,
+    ux_index_to_notify: UBaseType,
+    ul_value: u32,
+    e_action: u32,
+    pul_previous_notification_value: *mut u32,
+    px_higher_priority_task_woken: *mut BaseType,
+) -> BaseType {
+    notify_from_isr_inner(
+        x_task_to_notify,
+        ux_index_to_notify,
+        ul_value,
+        e_action,
+        pul_previous_notification_value,
+        px_higher_priority_task_woken,
+    )
+}
+
+/// Waits for a direct-to-task notification, clearing bits on entry/exit.
+///
+/// # Safety
+/// `pul_notification_value` must be null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xTaskNotifyWait(
+    ul_bits_to_clear_on_entry: u32,
+    ul_bits_to_clear_on_exit: u32,
+    pul_notification_value: *mut u32,
+    x_ticks_to_wait: TickType,
+) -> BaseType {
+    let mut k = KERNEL.lock();
+    let mut is_retry = false;
+    loop {
+        let prev_slot = k.current_task_slot();
+        match k.notify_wait(
+            ul_bits_to_clear_on_entry,
+            ul_bits_to_clear_on_exit,
+            x_ticks_to_wait,
+            is_retry,
+        ) {
+            Ok(crate::kernel::NotifyWaitOutcome::Done { received, value }) => {
+                let preempt =
+                    k.current_task_slot() != prev_slot || k.has_higher_ready_than_current();
+                drop(k);
+                if !pul_notification_value.is_null() {
+                    // SAFETY: Caller passed a valid output pointer or NULL.
+                    unsafe { *pul_notification_value = value };
+                }
+                if preempt {
+                    port::yield_port();
+                }
+                return if received { PD_TRUE } else { PD_FALSE };
+            }
+            Ok(crate::kernel::NotifyWaitOutcome::Blocked) => {
+                drop(k);
+                port::yield_port();
+                is_retry = true;
+                k = KERNEL.lock();
+            }
+            Err(_) => {
+                drop(k);
+                return PD_FALSE;
+            }
+        }
+    }
+}
+
+/// Takes a counting/binary task notification, blocking up to `x_ticks_to_wait`.
+#[unsafe(no_mangle)]
+pub extern "C" fn ulTaskGenericNotifyTake(
+    _ux_index_to_wait_on: UBaseType,
+    x_clear_count_on_exit: BaseType,
+    x_ticks_to_wait: TickType,
+) -> u32 {
+    let mut k = KERNEL.lock();
+    let mut is_retry = false;
+    loop {
+        let prev_slot = k.current_task_slot();
+        match k.notify_take(x_clear_count_on_exit != PD_FALSE, x_ticks_to_wait, is_retry) {
+            Ok(crate::kernel::NotifyTakeOutcome::Done(value)) => {
+                let preempt =
+                    k.current_task_slot() != prev_slot || k.has_higher_ready_than_current();
+                drop(k);
+                if preempt {
+                    port::yield_port();
+                }
+                return value;
+            }
+            Ok(crate::kernel::NotifyTakeOutcome::Blocked) => {
+                drop(k);
+                port::yield_port();
+                is_retry = true;
+                k = KERNEL.lock();
+            }
+            Err(_) => {
+                drop(k);
+                return 0;
+            }
+        }
+    }
+}
+
+/// Increments `x_task_to_notify`'s notification count from ISR context.
+///
+/// # Safety
+/// `x_task_to_notify` must be a valid task handle; `px_higher_priority_task_woken` must be null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vTaskGenericNotifyGiveFromISR(
+    x_task_to_notify: TaskHandle,
+    ux_index_to_notify: UBaseType,
+    px_higher_priority_task_woken: *mut BaseType,
+) {
+    let _: BaseType = notify_from_isr_inner(
+        x_task_to_notify,
+        ux_index_to_notify,
+        0,
+        2,
+        null_mut(),
+        px_higher_priority_task_woken,
+    );
+}
+
+/// Allocates `x_wanted_size` bytes from the static kernel heap, invoking
+/// `vApplicationMallocFailedHook` on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn pvPortMalloc(x_wanted_size: usize) -> *mut c_void {
+    let offset_u64 = HEAP_META.lock().alloc_bytes(x_wanted_size);
+    let Some(offset) = offset_u64 else {
+        // SAFETY: `vApplicationMallocFailedHook` is a `.weak` C-ABI hook symbol.
+        unsafe { vApplicationMallocFailedHook() };
+        return null_mut();
+    };
+    // SAFETY: `offset < HEAP_U64_WORDS` is guaranteed by `KernelHeap::alloc_bytes`.
+    unsafe { HEAP_MEM.base_ptr().add(offset).cast::<c_void>() }
+}
+
+/// Frees a heap block allocated with [`pvPortMalloc`].
+///
+/// # Safety
+/// `pv` must be `NULL` or a pointer returned by [`pvPortMalloc`] that has not yet been freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vPortFree(pv: *mut c_void) {
+    if pv.is_null() {
+        return;
+    }
+    let base = HEAP_MEM.base_ptr() as usize;
+    let ptr = pv as usize;
+    if ptr < base {
+        return;
+    }
+    let byte_off = ptr.saturating_sub(base);
+    if !byte_off.is_multiple_of(8) {
+        return;
+    }
+    let offset_u64 = byte_off / 8;
+    let _: bool = HEAP_META.lock().free(offset_u64);
+}
+
+/// Returns the total free heap size in bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn xPortGetFreeHeapSize() -> usize {
+    HEAP_META.lock().free_bytes()
 }

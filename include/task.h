@@ -28,6 +28,48 @@ TickType_t xTaskGetTickCount(void);
 void vTaskSuspend(TaskHandle_t xTaskToSuspend);
 void vTaskResume(TaskHandle_t xTaskToResume);
 
+typedef enum {
+  eNoAction = 0,
+  eSetBits,
+  eIncrement,
+  eSetValueWithOverwrite,
+  eSetValueWithoutOverwrite
+} eNotifyAction;
+
+BaseType_t xTaskGenericNotify(TaskHandle_t xTaskToNotify,
+                              UBaseType_t uxIndexToNotify, uint32_t ulValue,
+                              eNotifyAction eAction,
+                              uint32_t *pulPreviousNotificationValue);
+BaseType_t xTaskGenericNotifyFromISR(TaskHandle_t xTaskToNotify,
+                                     UBaseType_t uxIndexToNotify,
+                                     uint32_t ulValue, eNotifyAction eAction,
+                                     uint32_t *pulPreviousNotificationValue,
+                                     BaseType_t *pxHigherPriorityTaskWoken);
+BaseType_t xTaskNotifyWait(uint32_t ulBitsToClearOnEntry,
+                           uint32_t ulBitsToClearOnExit,
+                           uint32_t *pulNotificationValue,
+                           TickType_t xTicksToWait);
+uint32_t ulTaskGenericNotifyTake(UBaseType_t uxIndexToWaitOn,
+                                 BaseType_t xClearCountOnExit,
+                                 TickType_t xTicksToWait);
+void vTaskGenericNotifyGiveFromISR(TaskHandle_t xTaskToNotify,
+                                   UBaseType_t uxIndexToNotify,
+                                   BaseType_t *pxHigherPriorityTaskWoken);
+
+#define xTaskNotify(xTaskToNotify, ulValue, eAction)                           \
+  xTaskGenericNotify((xTaskToNotify), 0, (ulValue), (eAction), NULL)
+#define xTaskNotifyAndQuery(xTaskToNotify, ulValue, eAction, pulPrev)          \
+  xTaskGenericNotify((xTaskToNotify), 0, (ulValue), (eAction), (pulPrev))
+#define xTaskNotifyFromISR(xTaskToNotify, ulValue, eAction, pxWoken)           \
+  xTaskGenericNotifyFromISR((xTaskToNotify), 0, (ulValue), (eAction), NULL,    \
+                            (pxWoken))
+#define xTaskNotifyGive(xTaskToNotify)                                         \
+  xTaskGenericNotify((xTaskToNotify), 0, 0, eIncrement, NULL)
+#define vTaskNotifyGiveFromISR(xTaskToNotify, pxWoken)                         \
+  vTaskGenericNotifyGiveFromISR((xTaskToNotify), 0, (pxWoken))
+#define ulTaskNotifyTake(xClearCountOnExit, xTicksToWait)                      \
+  ulTaskGenericNotifyTake(0, (xClearCountOnExit), (xTicksToWait))
+
 void vTaskEnterCritical(void);
 void vTaskExitCritical(void);
 void vPortYield(void);

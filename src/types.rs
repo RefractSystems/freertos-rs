@@ -6,6 +6,7 @@ pub type BaseType = i32;
 pub type UBaseType = u32;
 pub type TickType = u32;
 pub type StackType = u32;
+pub type EventBits = TickType;
 
 pub type TaskFunction = Option<unsafe extern "C" fn(*mut c_void)>;
 
@@ -18,6 +19,10 @@ pub struct TaskHandle(pub *mut c_void);
 pub struct QueueHandle(pub *mut c_void);
 
 pub type SemaphoreHandle = QueueHandle;
+
+#[repr(transparent)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct EventGroupHandle(pub *mut c_void);
 
 pub const PD_FALSE: BaseType = 0;
 pub const PD_TRUE: BaseType = 1;
@@ -37,6 +42,12 @@ pub struct StaticTask {
 #[repr(C, align(8))]
 pub struct StaticQueue {
     pub opaque: [u32; 24],
+}
+
+/// Static storage block matching `FreeRTOS` `StaticEventGroup_t` budget.
+#[repr(C, align(8))]
+pub struct StaticEventGroup {
+    pub opaque: [u32; 8],
 }
 
 #[cfg(test)]

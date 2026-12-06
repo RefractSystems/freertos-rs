@@ -10,10 +10,25 @@ repository = "https://github.com/RefractSystems/freertos-rs"
 name = "freertos_rs"
 crate-type = ["staticlib", "rlib"]
 
+[features]
+kani = []
+verus = []
+
 [profile.release]
 panic = "abort"
 lto = true
 opt-level = "z"
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(freertos_rs_panic_handler)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(freertos_rs_panic_handler)', 'cfg(kani)', 'cfg(verus)'] }
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+unwrap_used = "deny"
+panic = "deny"

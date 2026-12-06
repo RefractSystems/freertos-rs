@@ -19,11 +19,14 @@ typedef uint32_t UBaseType_t;
 typedef uint32_t TickType_t;
 typedef uint32_t StackType_t;
 
+typedef TickType_t EventBits_t;
+
 typedef void (*TaskFunction_t)(void *pvParameters);
 
 typedef void *TaskHandle_t;
 typedef void *QueueHandle_t;
 typedef QueueHandle_t SemaphoreHandle_t;
+typedef void *EventGroupHandle_t;
 
 #define pdFALSE ((BaseType_t)0)
 #define pdTRUE ((BaseType_t)1)
@@ -42,6 +45,15 @@ typedef struct xSTATIC_QUEUE {
 } __attribute__((aligned(8))) StaticQueue_t;
 
 typedef StaticQueue_t StaticSemaphore_t;
+
+typedef struct xSTATIC_EVENT_GROUP {
+  uint32_t opaque[8];
+} __attribute__((aligned(8))) StaticEventGroup_t;
+
+void *pvPortMalloc(size_t xWantedSize);
+void vPortFree(void *pv);
+size_t xPortGetFreeHeapSize(void);
+void vApplicationMallocFailedHook(void);
 
 #ifdef __cplusplus
 }

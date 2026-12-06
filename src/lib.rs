@@ -4,6 +4,7 @@
 
 #![cfg_attr(all(not(test), target_os = "none"), no_std)]
 
+pub mod event_groups;
 pub mod ffi;
 pub mod heap;
 pub mod kernel;
@@ -11,7 +12,10 @@ pub mod list;
 pub mod port;
 pub mod queue;
 pub mod sync;
+pub mod timers;
 pub mod types;
+#[cfg(kani)]
+pub mod verify;
 
 #[cfg(all(not(test), target_os = "none", freertos_rs_panic_handler))]
 #[panic_handler]

@@ -1,0 +1,30 @@
+# Pinned reproducible verification environment for freertos-rs:
+# Rust stable + embedded targets + Kani + Verus.
+FROM rust:1.86-slim-bookworm
+
+ARG KANI_VERSION=0.61.0
+ARG VERUS_VERSION=0.2025.04.12.71e153e
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    unzip \
+    python3 \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN rustup target add thumbv7em-none-eabihf riscv32imac-unknown-none-elf \
+    && rustup component add clippy rustfmt
+
+RUN cargo install --locked kani-verifier --version "${KANI_VERSION}" \
+    && cargo kani setup
+
+RUN ARCH="$(uname -m)" && \
+    if [ "$ARCH" = "aarch64" ]; then VERUS_ARCH="arm64-linux"; else VERUS_ARCH="x86-linux"; fi && \
+    curl -fsSL "https://github.com/verus-lang/verus/releases/download/release/${VERUS_VERSION}/verus-${VERUS_VERSION}-${VERUS_ARCH}.zip" -o /tmp/verus.zip && \
+    unzip -q /tmp/verus.zip -d /opt && \
+    ln -sf "/opt/verus-${VERUS_ARCH}/verus" /usr/local/bin/verus && \
+    rm -f /tmp/verus.zip
+
+WORKDIR /src
+CMD ["bash", "-lc", "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo kani --features kani && verus verus/kernel_invariants.rs"]

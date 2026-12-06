@@ -7,9 +7,14 @@
 
 use core::num::NonZeroU32;
 
+use crate::event_groups::{
+    condition_met, EventGroupEntry, EventWaitOutcome, EventWaiter, EVENT_BITS_MASK,
+    MAX_EVENT_GROUPS,
+};
 use crate::list::{IndexList, ListId, ListNode, MAX_PRIORITIES, MAX_TASKS};
 use crate::queue::{QueueKind, QueueOutcome, QueueSlot, MAX_QUEUES, MAX_QUEUE_BYTES};
-use crate::types::TickType;
+use crate::timers::{TimerSlot, MAX_TIMERS};
+use crate::types::{EventBits, TickType};
 
 /// Maximum 24-bit generation value before wrapping back to `1`.
 const MAX_GENERATION: u32 = 0x00FF_FFFF;
@@ -113,6 +118,28 @@ pub enum TaskState {
     Blocked,
 }
 
+/// Task-notification state matching `FreeRTOS` `ucNotifyState`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum NotifyState {
+    NotWaiting,
+    Waiting,
+    Notified,
+}
+
+/// Outcome of `xTaskNotifyWait`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum NotifyWaitOutcome {
+    Done { received: bool, value: u32 },
+    Blocked,
+}
+
+/// Outcome of `ulTaskGenericNotifyTake`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum NotifyTakeOutcome {
+    Done(u32),
+    Blocked,
+}
+
 /// Task Control Block metadata stored in [`KernelState`].
 #[derive(Copy, Clone, Debug)]
 pub struct TaskControlBlock {
@@ -129,6 +156,10 @@ pub struct TaskControlBlock {
     pub stack_words: usize,
     pub stack_ptr: usize,
     pub heap_offset_u64: Option<usize>,
+    pub event_waiter: Option<EventWaiter>,
+    pub event_wait_result: Option<EventBits>,
+    pub notify_value: u32,
+    pub notify_state: NotifyState,
 }
 
 impl TaskControlBlock {
@@ -147,6 +178,10 @@ impl TaskControlBlock {
             stack_words: 0,
             stack_ptr: 0,
             heap_offset_u64: None,
+            event_waiter: None,
+            event_wait_result: None,
+            notify_value: 0,
+            notify_state: NotifyState::NotWaiting,
         }
     }
 }
@@ -156,6 +191,9 @@ pub struct KernelState {
     tasks: [TaskControlBlock; MAX_TASKS],
     nodes: [ListNode; MAX_TASKS],
     queues: [QueueSlot; MAX_QUEUES],
+    timers: [TimerSlot; MAX_TIMERS],
+    event_groups: [EventGroupEntry; MAX_EVENT_GROUPS],
+    timer_service_task: Option<usize>,
     ready_lists: [IndexList; MAX_PRIORITIES],
     top_ready_priority_mask: u32,
     delayed_list: IndexList,
@@ -181,6 +219,9 @@ impl KernelState {
             tasks: [TaskControlBlock::empty(); MAX_TASKS],
             nodes: [ListNode::new(); MAX_TASKS],
             queues: [QueueSlot::empty(); MAX_QUEUES],
+            timers: [TimerSlot::empty(); MAX_TIMERS],
+            event_groups: [EventGroupEntry::empty(); MAX_EVENT_GROUPS],
+            timer_service_task: None,
             ready_lists: [IndexList::new(); MAX_PRIORITIES],
             top_ready_priority_mask: 0,
             delayed_list: IndexList::new(),
@@ -238,6 +279,10 @@ impl KernelState {
                 stack_words,
                 stack_ptr: stack_base,
                 heap_offset_u64: None,
+                event_waiter: None,
+                event_wait_result: None,
+                notify_value: 0,
+                notify_state: NotifyState::NotWaiting,
             };
         }
         if let Some(node) = self.nodes.get_mut(slot) {
@@ -303,6 +348,19 @@ impl KernelState {
         self.scheduler_running = true;
         let generation = self.tasks.get(slot).map_or(1, |t| t.generation);
         GenHandle::pack(slot, generation).ok_or(KernelError::InvalidHandle)
+    }
+
+    /// Returns `true` if a ready task has strictly higher priority than `current_task`.
+    #[must_use]
+    pub fn has_higher_ready_than_current(&self) -> bool {
+        let Some(highest) = self.highest_ready_priority() else {
+            return false;
+        };
+        let cur_prio = self
+            .current_task
+            .and_then(|c| self.tasks.get(c))
+            .map_or(0, |t| t.priority);
+        highest > cur_prio
     }
 
     /// Selects the next task to run: highest non-empty priority, rotating FIFO round-robin
@@ -430,6 +488,9 @@ impl KernelState {
                     .is_some_and(|l| l.len() > 1)
             });
         if should_slice {
+            woke_higher_or_equal = true;
+        }
+        if self.has_due_timer() && self.wake_timer_service_task() {
             woke_higher_or_equal = true;
         }
         woke_higher_or_equal
@@ -976,6 +1037,188 @@ impl KernelState {
         Ok(())
     }
 
+    /// Registers the dedicated timer service task slot.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when `handle` is not a live task.
+    pub fn register_timer_service_task(&mut self, handle: GenHandle) -> Result<(), KernelError> {
+        let slot = self.resolve_task(handle)?;
+        self.timer_service_task = Some(slot);
+        Ok(())
+    }
+
+    /// Returns `true` if at least one software timer slot is occupied.
+    #[must_use]
+    pub fn has_any_timer(&self) -> bool {
+        self.timers.iter().any(|t| t.occupied)
+    }
+
+    fn resolve_timer(&self, handle: GenHandle) -> Result<usize, KernelError> {
+        let slot = handle.slot();
+        let t = self.timers.get(slot).ok_or(KernelError::InvalidHandle)?;
+        if !t.occupied || t.generation != handle.generation() {
+            return Err(KernelError::InvalidHandle);
+        }
+        Ok(slot)
+    }
+
+    /// Creates a software timer in the dormant state.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidQueueConfig`] if `period_ticks == 0`, [`KernelError::ArenaFull`]
+    /// if no timer slot is free, or [`KernelError::InvalidHandle`] if packing fails.
+    pub fn create_timer(
+        &mut self,
+        period_ticks: TickType,
+        auto_reload: bool,
+        timer_id: usize,
+        callback_addr: usize,
+    ) -> Result<GenHandle, KernelError> {
+        if period_ticks == 0 {
+            return Err(KernelError::InvalidQueueConfig);
+        }
+        let slot = self
+            .timers
+            .iter()
+            .position(|t| !t.occupied)
+            .ok_or(KernelError::ArenaFull)?;
+        let t = self
+            .timers
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        t.occupied = true;
+        t.active = false;
+        t.auto_reload = auto_reload;
+        t.period_ticks = period_ticks;
+        t.expiry_tick = 0;
+        t.timer_id = timer_id;
+        t.callback_addr = callback_addr;
+        GenHandle::pack(slot, t.generation).ok_or(KernelError::InvalidHandle)
+    }
+
+    /// Starts or restarts a software timer relative to the current tick count.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when `handle` is invalid or stale.
+    pub fn start_timer(&mut self, handle: GenHandle) -> Result<(), KernelError> {
+        let slot = self.resolve_timer(handle)?;
+        let now = self.tick_count;
+        let t = self
+            .timers
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        t.active = true;
+        t.expiry_tick = now.wrapping_add(t.period_ticks);
+        Ok(())
+    }
+
+    /// Stops an active software timer.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when `handle` is invalid or stale.
+    pub fn stop_timer(&mut self, handle: GenHandle) -> Result<(), KernelError> {
+        let slot = self.resolve_timer(handle)?;
+        let t = self
+            .timers
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        t.active = false;
+        Ok(())
+    }
+
+    /// Resets an active or dormant software timer relative to the current tick count.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when `handle` is invalid or stale.
+    pub fn reset_timer(&mut self, handle: GenHandle) -> Result<(), KernelError> {
+        self.start_timer(handle)
+    }
+
+    /// Deletes a software timer and bumps its generation counter.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when `handle` is invalid or stale.
+    pub fn delete_timer(&mut self, handle: GenHandle) -> Result<(), KernelError> {
+        let slot = self.resolve_timer(handle)?;
+        let t = self
+            .timers
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        t.occupied = false;
+        t.active = false;
+        t.generation = t.generation.wrapping_add(1).max(1);
+        Ok(())
+    }
+
+    /// Returns the user-supplied `timer_id` for a valid timer handle.
+    #[must_use]
+    pub fn timer_id(&self, handle: GenHandle) -> Option<usize> {
+        let slot = self.resolve_timer(handle).ok()?;
+        Some(self.timers.get(slot)?.timer_id)
+    }
+
+    fn has_due_timer(&self) -> bool {
+        let now = self.tick_count;
+        self.timers.iter().any(|t| {
+            t.occupied && t.active && now.wrapping_sub(t.expiry_tick) < (TickType::MAX / 2)
+        })
+    }
+
+    fn wake_timer_service_task(&mut self) -> bool {
+        let Some(svc_slot) = self.timer_service_task else {
+            return false;
+        };
+        let Some(tcb) = self.tasks.get_mut(svc_slot) else {
+            return false;
+        };
+        if !tcb.occupied || tcb.state != TaskState::Blocked {
+            return false;
+        }
+        tcb.state = TaskState::Ready;
+        let prio = tcb.priority;
+        self.link_ready(svc_slot, prio);
+        let cur_prio = self
+            .current_task
+            .and_then(|c| self.tasks.get(c))
+            .map_or(0, |t| t.priority);
+        prio >= cur_prio
+    }
+
+    /// Pops the next due software timer, rescheduling auto-reload timers or stopping one-shots.
+    pub fn pop_due_timer(&mut self) -> Option<(GenHandle, usize)> {
+        let now = self.tick_count;
+        let slot = self.timers.iter().position(|t| {
+            t.occupied && t.active && now.wrapping_sub(t.expiry_tick) < (TickType::MAX / 2)
+        })?;
+        let t = self.timers.get_mut(slot)?;
+        let handle = GenHandle::pack(slot, t.generation)?;
+        let cb = t.callback_addr;
+        if t.auto_reload {
+            t.expiry_tick = now.wrapping_add(t.period_ticks);
+        } else {
+            t.active = false;
+        }
+        Some((handle, cb))
+    }
+
+    /// Blocks the timer service task until the next timer expiry tick.
+    pub fn block_timer_service_task(&mut self) {
+        let Some(svc_slot) = self.timer_service_task else {
+            return;
+        };
+        if self
+            .tasks
+            .get(svc_slot)
+            .is_some_and(|tcb| tcb.state == TaskState::Ready)
+        {
+            self.unlink_current_list(svc_slot);
+            if let Some(tcb_mut) = self.tasks.get_mut(svc_slot) {
+                tcb_mut.state = TaskState::Blocked;
+            }
+        }
+        self.current_task = self.pick_highest_ready_slot();
+    }
+
     /// Returns the `item_size` of a queue, if valid.
     #[must_use]
     pub fn queue_item_size(&self, handle: GenHandle) -> Option<usize> {
@@ -994,6 +1237,417 @@ impl KernelState {
     #[must_use]
     pub const fn current_task_slot(&self) -> Option<usize> {
         self.current_task
+    }
+
+    fn resolve_event_group(&self, handle: GenHandle) -> Result<(usize, u16), KernelError> {
+        let slot = handle.slot();
+        let entry = self
+            .event_groups
+            .get(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        if !entry.active {
+            return Err(KernelError::StaleHandle);
+        }
+        if u32::from(entry.generation) != handle.generation() {
+            return Err(KernelError::StaleHandle);
+        }
+        Ok((slot, entry.generation))
+    }
+
+    /// Creates a new event group in the kernel arena.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::ArenaFull`] when all event-group slots are in use.
+    pub fn create_event_group(&mut self) -> Result<GenHandle, KernelError> {
+        for (slot, entry) in self.event_groups.iter_mut().enumerate() {
+            if !entry.active {
+                let generation = entry.generation.wrapping_add(1).max(1);
+                entry.active = true;
+                entry.generation = generation;
+                entry.bits = 0;
+                return GenHandle::pack(slot, u32::from(generation)).ok_or(KernelError::ArenaFull);
+            }
+        }
+        Err(KernelError::ArenaFull)
+    }
+
+    fn wake_event_waiters(
+        &mut self,
+        slot: usize,
+        generation: u16,
+        snapshot_bits: EventBits,
+    ) -> EventBits {
+        let mut bits_to_clear: EventBits = 0;
+        for t_slot in 0..MAX_TASKS {
+            let Some(tcb) = self.tasks.get(t_slot) else {
+                continue;
+            };
+            if !tcb.occupied || tcb.state != TaskState::Blocked {
+                continue;
+            }
+            let Some(waiter) = tcb.event_waiter else {
+                continue;
+            };
+            if waiter.group_slot != slot || waiter.group_gen != generation {
+                continue;
+            }
+            if !condition_met(snapshot_bits, waiter.wait_bits, waiter.wait_for_all) {
+                continue;
+            }
+            let prio = tcb.priority;
+            if waiter.clear_on_exit {
+                bits_to_clear |= waiter.wait_bits;
+            }
+            if let Some(tcb_mut) = self.tasks.get_mut(t_slot) {
+                tcb_mut.event_wait_result = Some(snapshot_bits);
+                tcb_mut.event_waiter = None;
+                tcb_mut.state = TaskState::Ready;
+            }
+            self.delayed_list
+                .remove(&mut self.nodes, t_slot, ListId::Delayed);
+            self.link_ready(t_slot, prio);
+        }
+        bits_to_clear
+    }
+
+    /// Sets `bits_to_set` in event group `handle`, wakes matching waiters, and returns resulting bits.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] or [`KernelError::StaleHandle`].
+    pub fn event_group_set_bits(
+        &mut self,
+        handle: GenHandle,
+        bits_to_set: EventBits,
+    ) -> Result<EventBits, KernelError> {
+        let (slot, generation) = self.resolve_event_group(handle)?;
+        let existing_bits = self
+            .event_groups
+            .get(slot)
+            .ok_or(KernelError::InvalidHandle)?
+            .bits;
+        let new_bits = existing_bits | (bits_to_set & EVENT_BITS_MASK);
+        if let Some(eg) = self.event_groups.get_mut(slot) {
+            eg.bits = new_bits;
+        }
+        let to_clear = self.wake_event_waiters(slot, generation, new_bits);
+        let eg = self
+            .event_groups
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        eg.bits &= !to_clear;
+        Ok(eg.bits)
+    }
+
+    /// Clears `bits_to_clear` in event group `handle` and returns the prior bits value.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] or [`KernelError::StaleHandle`].
+    pub fn event_group_clear_bits(
+        &mut self,
+        handle: GenHandle,
+        bits_to_clear: EventBits,
+    ) -> Result<EventBits, KernelError> {
+        let (slot, _) = self.resolve_event_group(handle)?;
+        let eg = self
+            .event_groups
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        let prev = eg.bits;
+        eg.bits &= !(bits_to_clear & EVENT_BITS_MASK);
+        Ok(prev)
+    }
+
+    /// Waits for `wait_bits` on event group `handle`, blocking up to `ticks_to_wait`.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] or [`KernelError::StaleHandle`].
+    pub fn event_group_wait_bits(
+        &mut self,
+        handle: GenHandle,
+        wait_bits: EventBits,
+        clear_on_exit: bool,
+        wait_for_all: bool,
+        ticks_to_wait: TickType,
+        is_retry: bool,
+    ) -> Result<EventWaitOutcome, KernelError> {
+        let (slot, generation) = self.resolve_event_group(handle)?;
+        let masked = wait_bits & EVENT_BITS_MASK;
+        let cur = self.current_task.ok_or(KernelError::InvalidHandle)?;
+
+        if is_retry {
+            if let Some(tcb_mut) = self.tasks.get_mut(cur) {
+                tcb_mut.event_waiter = None;
+                if let Some(res) = tcb_mut.event_wait_result.take() {
+                    return Ok(EventWaitOutcome::Satisfied(res));
+                }
+            }
+            let eg = self
+                .event_groups
+                .get_mut(slot)
+                .ok_or(KernelError::InvalidHandle)?;
+            let cur_bits = eg.bits;
+            if condition_met(cur_bits, masked, wait_for_all) && clear_on_exit {
+                eg.bits &= !masked;
+            }
+            return Ok(EventWaitOutcome::Satisfied(cur_bits));
+        }
+
+        let eg = self
+            .event_groups
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        let cur_bits = eg.bits;
+        if condition_met(cur_bits, masked, wait_for_all) {
+            if clear_on_exit {
+                eg.bits &= !masked;
+            }
+            return Ok(EventWaitOutcome::Satisfied(cur_bits));
+        }
+        if ticks_to_wait == 0 || masked == 0 {
+            return Ok(EventWaitOutcome::Satisfied(cur_bits));
+        }
+
+        self.block_current_for_event(
+            slot,
+            generation,
+            masked,
+            wait_for_all,
+            clear_on_exit,
+            ticks_to_wait,
+        );
+        Ok(EventWaitOutcome::Blocked)
+    }
+
+    /// Atomically sets `bits_to_set` and waits for all `wait_bits` (clearing them on exit).
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] or [`KernelError::StaleHandle`].
+    pub fn event_group_sync(
+        &mut self,
+        handle: GenHandle,
+        bits_to_set: EventBits,
+        wait_bits: EventBits,
+        ticks_to_wait: TickType,
+        is_retry: bool,
+    ) -> Result<EventWaitOutcome, KernelError> {
+        if is_retry {
+            return self.event_group_wait_bits(handle, wait_bits, true, true, 0, true);
+        }
+        let (slot, generation) = self.resolve_event_group(handle)?;
+        let masked_wait = wait_bits & EVENT_BITS_MASK;
+        let existing_bits = self
+            .event_groups
+            .get(slot)
+            .ok_or(KernelError::InvalidHandle)?
+            .bits;
+        let new_bits = existing_bits | (bits_to_set & EVENT_BITS_MASK);
+        if let Some(eg) = self.event_groups.get_mut(slot) {
+            eg.bits = new_bits;
+        }
+
+        let to_clear = self.wake_event_waiters(slot, generation, new_bits);
+        if condition_met(new_bits, masked_wait, true) {
+            if let Some(eg) = self.event_groups.get_mut(slot) {
+                eg.bits &= !(to_clear | masked_wait);
+            }
+            return Ok(EventWaitOutcome::Satisfied(new_bits));
+        }
+        let eg = self
+            .event_groups
+            .get_mut(slot)
+            .ok_or(KernelError::InvalidHandle)?;
+        eg.bits &= !to_clear;
+        if ticks_to_wait == 0 || masked_wait == 0 {
+            return Ok(EventWaitOutcome::Satisfied(eg.bits));
+        }
+        self.block_current_for_event(slot, generation, masked_wait, true, true, ticks_to_wait);
+        Ok(EventWaitOutcome::Blocked)
+    }
+
+    fn block_current_for_event(
+        &mut self,
+        group_slot: usize,
+        group_gen: u16,
+        wait_bits: EventBits,
+        wait_for_all: bool,
+        clear_on_exit: bool,
+        ticks_to_wait: TickType,
+    ) {
+        let Some(cur) = self.current_task else {
+            return;
+        };
+        self.unlink_current_list(cur);
+        if let Some(tcb) = self.tasks.get_mut(cur) {
+            tcb.state = TaskState::Blocked;
+            tcb.event_wait_result = None;
+            tcb.event_waiter = Some(EventWaiter {
+                group_slot,
+                group_gen,
+                wait_bits,
+                wait_for_all,
+                clear_on_exit,
+            });
+        }
+        if ticks_to_wait != TickType::MAX {
+            let wake_tick = self.tick_count.saturating_add(ticks_to_wait);
+            self.delayed_list
+                .insert_sorted(&mut self.nodes, cur, ListId::Delayed, wake_tick);
+        }
+        self.current_task = self.pick_highest_ready_slot();
+    }
+
+    fn block_current_for_notify(&mut self, ticks_to_wait: TickType) {
+        let Some(cur) = self.current_task else {
+            return;
+        };
+        self.unlink_current_list(cur);
+        if let Some(tcb) = self.tasks.get_mut(cur) {
+            tcb.state = TaskState::Blocked;
+            tcb.notify_state = NotifyState::Waiting;
+        }
+        if ticks_to_wait != TickType::MAX {
+            let wake_tick = self.tick_count.saturating_add(ticks_to_wait);
+            self.delayed_list
+                .insert_sorted(&mut self.nodes, cur, ListId::Delayed, wake_tick);
+        }
+        self.current_task = self.pick_highest_ready_slot();
+    }
+
+    /// Sends a direct-to-task notification to `target`, returning `(updated, woke_higher_or_equal)`.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] or [`KernelError::StaleHandle`].
+    pub fn notify_task(
+        &mut self,
+        target: GenHandle,
+        value: u32,
+        action: u32,
+        prev_out: Option<&mut u32>,
+    ) -> Result<(bool, bool), KernelError> {
+        let slot = self.resolve_task(target)?;
+        let (prev, was_notified, was_waiting, prio, state) = {
+            let tcb = self.tasks.get(slot).ok_or(KernelError::InvalidHandle)?;
+            (
+                tcb.notify_value,
+                tcb.notify_state == NotifyState::Notified,
+                tcb.notify_state == NotifyState::Waiting,
+                tcb.priority,
+                tcb.state,
+            )
+        };
+        if let Some(out) = prev_out {
+            *out = prev;
+        }
+        let new_value = match action {
+            0 => prev,
+            1 => prev | value,
+            2 => prev.wrapping_add(1),
+            3 => value,
+            4 => {
+                if was_notified {
+                    return Ok((false, false));
+                }
+                value
+            }
+            _ => return Err(KernelError::InvalidHandle),
+        };
+        if let Some(tcb) = self.tasks.get_mut(slot) {
+            tcb.notify_value = new_value;
+            tcb.notify_state = NotifyState::Notified;
+            if was_waiting && state == TaskState::Blocked {
+                tcb.state = TaskState::Ready;
+            }
+        }
+        let mut woke_higher_or_equal = false;
+        if was_waiting && state == TaskState::Blocked {
+            self.delayed_list
+                .remove(&mut self.nodes, slot, ListId::Delayed);
+            self.link_ready(slot, prio);
+            woke_higher_or_equal = self.current_task.is_none_or(|cur| {
+                self.tasks
+                    .get(cur)
+                    .is_none_or(|cur_tcb| prio >= cur_tcb.priority)
+            });
+        }
+        Ok((true, woke_higher_or_equal))
+    }
+
+    /// Waits for a task notification, clearing `bits_clear_on_entry` / `bits_clear_on_exit`.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when there is no current task.
+    pub fn notify_wait(
+        &mut self,
+        bits_clear_on_entry: u32,
+        bits_clear_on_exit: u32,
+        ticks_to_wait: TickType,
+        is_retry: bool,
+    ) -> Result<NotifyWaitOutcome, KernelError> {
+        let cur = self.current_task.ok_or(KernelError::InvalidHandle)?;
+        let (is_notified, value) = {
+            let tcb = self.tasks.get(cur).ok_or(KernelError::InvalidHandle)?;
+            (tcb.notify_state == NotifyState::Notified, tcb.notify_value)
+        };
+        if !is_retry && !is_notified {
+            if let Some(tcb) = self.tasks.get_mut(cur) {
+                tcb.notify_value &= !bits_clear_on_entry;
+            }
+            if ticks_to_wait == 0 {
+                let cleared = self.tasks.get(cur).map_or(0, |t| t.notify_value);
+                return Ok(NotifyWaitOutcome::Done {
+                    received: false,
+                    value: cleared,
+                });
+            }
+            self.block_current_for_notify(ticks_to_wait);
+            return Ok(NotifyWaitOutcome::Blocked);
+        }
+        if let Some(tcb) = self.tasks.get_mut(cur) {
+            if is_notified {
+                tcb.notify_value &= !bits_clear_on_exit;
+            }
+            tcb.notify_state = NotifyState::NotWaiting;
+        }
+        Ok(NotifyWaitOutcome::Done {
+            received: is_notified,
+            value,
+        })
+    }
+
+    /// Takes a counting/binary task notification, decrementing or clearing on exit.
+    ///
+    /// # Errors
+    /// Returns [`KernelError::InvalidHandle`] when there is no current task.
+    pub fn notify_take(
+        &mut self,
+        clear_on_exit: bool,
+        ticks_to_wait: TickType,
+        is_retry: bool,
+    ) -> Result<NotifyTakeOutcome, KernelError> {
+        let cur = self.current_task.ok_or(KernelError::InvalidHandle)?;
+        let value = self
+            .tasks
+            .get(cur)
+            .ok_or(KernelError::InvalidHandle)?
+            .notify_value;
+        if !is_retry && value == 0 {
+            if ticks_to_wait == 0 {
+                return Ok(NotifyTakeOutcome::Done(0));
+            }
+            self.block_current_for_notify(ticks_to_wait);
+            return Ok(NotifyTakeOutcome::Blocked);
+        }
+        if let Some(tcb) = self.tasks.get_mut(cur) {
+            if value > 0 {
+                tcb.notify_value = if clear_on_exit {
+                    0
+                } else {
+                    value.saturating_sub(1)
+                };
+            }
+            tcb.notify_state = NotifyState::NotWaiting;
+        }
+        Ok(NotifyTakeOutcome::Done(value))
     }
 
     fn set_effective_priority(&mut self, slot: usize, new_prio: u8) {

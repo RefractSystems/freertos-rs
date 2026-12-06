@@ -183,11 +183,13 @@ def "world"
                     string address = "0x40002000"
                     string size = "0x1000"
                     string type = "nrf52-uarte"
+                    int64 baud_rate = 115200
                     # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
                     # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
                     # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
                     # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
                     int[] interrupts = [2]
+                    string link_name = "uarte0_node0"
                 }
             }
         }
@@ -370,11 +372,13 @@ def "world"
                     string address = "0x40002000"
                     string size = "0x1000"
                     string type = "nrf52-uarte"
+                    int64 baud_rate = 115200
                     # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
                     # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
                     # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
                     # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
                     int[] interrupts = [2]
+                    string link_name = "uarte0_node1"
                 }
             }
         }
@@ -557,11 +561,13 @@ def "world"
                     string address = "0x40002000"
                     string size = "0x1000"
                     string type = "nrf52-uarte"
+                    int64 baud_rate = 115200
                     # UARTE0_UART0 = NVIC IRQ 2 (nRF52840). ot-cli-ftd's UART driver is fully
                     # interrupt-driven: ENDTX wakes TX-done (otPlatUartSend/flush) and RXDRDY wakes
                     # per-byte RX (UARTE0_UART0_IRQHandler). Without this line the core busy-waits on
                     # TX/RX completion that never signals and never idles (WFI) -> mid-quantum wedge.
                     int[] interrupts = [2]
+                    string link_name = "uarte0_node2"
                 }
             }
         }
@@ -580,6 +586,24 @@ def "world"
                 string rx_decision = "modem_802154"
                 int attenuation_db = 0
                 int[] attenuation_db_matrix = [0, 10, 120, 10, 0, 10, 120, 10, 0]
+            }
+            def "uarte0_node0"
+            {
+                rel nodes = [</world/nodes/node0>]
+                string type = "uart"
+                int64 baud_rate = 115200
+            }
+            def "uarte0_node1"
+            {
+                rel nodes = [</world/nodes/node1>]
+                string type = "uart"
+                int64 baud_rate = 115200
+            }
+            def "uarte0_node2"
+            {
+                rel nodes = [</world/nodes/node2>]
+                string type = "uart"
+                int64 baud_rate = 115200
             }
             def "temp_analog"
             {

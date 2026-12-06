@@ -233,6 +233,10 @@ core::arch::global_asm!(
     ".thumb_func",
     "vApplicationStackOverflowHook:",
     "bx lr",
+    ".weak vApplicationMallocFailedHook",
+    ".thumb_func",
+    "vApplicationMallocFailedHook:",
+    "bx lr",
 );
 
 /// Cortex-M4 `PendSV` handler: checks stack bounds/canary before pushing context
