@@ -113,6 +113,7 @@ mod kani_proofs {
     }
 
     #[kani::proof]
+    #[kani::unwind(20)]
     fn verify_ffi_pointer_helpers_null_safe() {
         let null_ptr: *mut u32 = core::ptr::null_mut();
         // SAFETY: Null pointer is explicitly handled by returning false.
