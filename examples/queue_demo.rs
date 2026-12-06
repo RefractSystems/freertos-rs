@@ -11,7 +11,7 @@ use freertos_rs::ffi::{
 };
 use freertos_rs::kernel::GenHandle;
 use freertos_rs::queue::{IsrToken, QueueKind, QueueRef};
-use freertos_rs::types::{PORT_MAX_DELAY, UBaseType};
+use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
 
 unsafe extern "C" {
     fn board_init();

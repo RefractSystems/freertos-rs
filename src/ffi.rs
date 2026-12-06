@@ -6,14 +6,14 @@
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 
-use crate::heap::{HEAP_U64_WORDS, KernelHeap};
+use crate::heap::{KernelHeap, HEAP_U64_WORDS};
 use crate::kernel::{GenHandle, KernelState};
 use crate::port;
 use crate::queue::QueueKind;
 use crate::sync::KernelLock;
 use crate::types::{
-    BaseType, EventBits, EventGroupHandle, PD_FALSE, PD_TRUE, QueueHandle, StackType,
-    StaticEventGroup, StaticQueue, StaticTask, TaskFunction, TaskHandle, TickType, UBaseType,
+    BaseType, EventBits, EventGroupHandle, QueueHandle, StackType, StaticEventGroup, StaticQueue,
+    StaticTask, TaskFunction, TaskHandle, TickType, UBaseType, PD_FALSE, PD_TRUE,
 };
 
 #[repr(transparent)]
@@ -1125,7 +1125,11 @@ fn notify_from_isr_inner(
             write_out_ptr(px_higher_priority_task_woken, PD_TRUE);
         }
     }
-    if updated { PD_TRUE } else { PD_FALSE }
+    if updated {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
 }
 
 /// Sends a direct-to-task notification from task context.
@@ -1157,7 +1161,11 @@ pub unsafe extern "C" fn xTaskGenericNotify(
     if preempt {
         port::yield_port();
     }
-    if updated { PD_TRUE } else { PD_FALSE }
+    if updated {
+        PD_TRUE
+    } else {
+        PD_FALSE
+    }
 }
 
 /// Sends a direct-to-task notification from ISR context.
