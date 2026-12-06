@@ -8,12 +8,12 @@
 use core::num::NonZeroU32;
 
 use crate::event_groups::{
-    condition_met, EventGroupEntry, EventWaitOutcome, EventWaiter, EVENT_BITS_MASK,
-    MAX_EVENT_GROUPS,
+    EVENT_BITS_MASK, EventGroupEntry, EventWaitOutcome, EventWaiter, MAX_EVENT_GROUPS,
+    condition_met,
 };
 use crate::list::{IndexList, ListId, ListNode, MAX_PRIORITIES, MAX_TASKS};
-use crate::queue::{QueueKind, QueueOutcome, QueueSlot, MAX_QUEUES, MAX_QUEUE_BYTES};
-use crate::timers::{TimerSlot, MAX_TIMERS};
+use crate::queue::{MAX_QUEUE_BYTES, MAX_QUEUES, QueueKind, QueueOutcome, QueueSlot};
+use crate::timers::{MAX_TIMERS, TimerSlot};
 use crate::types::{EventBits, TickType};
 
 /// Maximum 24-bit generation value before wrapping back to `1`.

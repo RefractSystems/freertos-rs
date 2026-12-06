@@ -10,7 +10,7 @@ use freertos_rs::ffi::{
     ulTaskGenericNotifyTake, vTaskDelete, vTaskStartScheduler, with_kernel, xTaskCreate,
     xTaskGenericNotify, xTaskNotifyWait,
 };
-use freertos_rs::types::{TaskHandle, PD_TRUE, PORT_MAX_DELAY};
+use freertos_rs::types::{PD_TRUE, PORT_MAX_DELAY, TaskHandle};
 
 unsafe extern "C" {
     fn board_init();

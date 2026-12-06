@@ -5,7 +5,7 @@
 #[cfg(kani)]
 mod kani_proofs {
     use crate::ffi::{cstr_bytes, write_out_ptr};
-    use crate::heap::{KernelHeap, HEAP_U64_WORDS};
+    use crate::heap::{HEAP_U64_WORDS, KernelHeap};
     use crate::kernel::GenHandle;
     use crate::list::{IndexList, ListId, ListNode, MAX_TASKS};
     use crate::queue::QueueSlot;

@@ -5,7 +5,7 @@
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{vTaskStartScheduler, with_kernel, TimerHandle};
+use freertos_rs::ffi::{TimerHandle, vTaskStartScheduler, with_kernel};
 use freertos_rs::kernel::GenHandle;
 
 unsafe extern "C" {

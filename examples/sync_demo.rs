@@ -10,7 +10,7 @@ use freertos_rs::ffi::{
     xTaskCreate,
 };
 use freertos_rs::kernel::GenHandle;
-use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
+use freertos_rs::types::{PORT_MAX_DELAY, UBaseType};
 
 unsafe extern "C" {
     fn board_init();
