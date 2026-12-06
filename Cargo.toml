@@ -2,6 +2,7 @@
 name = "freertos-rs"
 version = "0.1.0"
 edition = "2024"
+autoexamples = false
 license = "MIT OR Apache-2.0"
 description = "Safe #![no_std] Rust FreeRTOS kernel with 1:1 C-ABI parity"
 repository = "https://github.com/RefractSystems/freertos-rs"
