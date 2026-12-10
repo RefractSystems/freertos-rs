@@ -1,2 +1,8 @@
 [target.'cfg(target_os = "none")']
 rustflags = ["--cfg", "freertos_rs_panic_handler"]
+
+[target.'thumbv8m.main-none-eabihf']
+rustflags = ["--cfg", "freertos_rs_panic_handler", "--cfg", "freertos_rs_cm33"]
+
+[target.thumbv6m-none-eabi]
+rustflags = ["--cfg", "freertos_rs_panic_handler", "--cfg", "freertos_rs_cm0p"]
