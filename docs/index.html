@@ -699,8 +699,8 @@
       <div class="replay-shell">
         <div class="replay-toolbar">
           <div class="segmented">
-            <button class="tab active" data-scenario="relay">3-Node nRF52840 Relay</button>
-            <button class="tab" data-scenario="cross">ARM CM4 ↔ RISC-V ESP32-C6</button>
+            <button class="tab active" data-scenario="relay">Wireless: 3-Node nRF52840 Relay</button>
+            <button class="tab" data-scenario="can">Wired: S32K344 ↔ ESP32-C6 CAN</button>
           </div>
           <span class="live-dot">Deterministic PDES Replay</span>
         </div>
@@ -898,16 +898,21 @@ clang ... main.c \
     const BOARD_W = 1.7;
     const BOARD_D = 1.15;
     const BOARD_T = 0.05;
+    const CABLE_RADIUS = 0.034;
+    const STREAK = 28;
+    const DOME_LAGS = [0, 0.14, 0.28];
 
     const SCENARIOS = {
       relay: {
         world: "nrf52840_3node_line",
         medium: "IEEE 802.15.4 RF (20 µs quantum)",
+        mediumKind: "rf",
+        reach: 3.35,
         maxUs: 20000,
         nodes: [
-          { id: 0, name: "node0", mcu: "nrf52840 · C", x: -3.1, z: 0, color: 0x38bdf8 },
-          { id: 1, name: "node1", mcu: "nrf52840 · FRustOS", x: 0, z: 0, color: 0x34d399 },
-          { id: 2, name: "node2", mcu: "nrf52840 · C", x: 3.1, z: 0, color: 0x38bdf8 },
+          { id: 0, name: "node0", mcu: "nrf52840 · C", x: -3.1, z: 0, color: 0x38bdf8, rf: true },
+          { id: 1, name: "node1", mcu: "nrf52840 · FRustOS", x: 0, z: 0, color: 0x34d399, rf: true },
+          { id: 2, name: "node2", mcu: "nrf52840 · C", x: 3.1, z: 0, color: 0x38bdf8, rf: true },
         ],
         packets: [
           { startUs: 4950, endUs: 5750, from: 0, to: 1, color: 0x38bdf8 },
@@ -933,27 +938,30 @@ clang ... main.c \
           { tUs: 14300, node: "node1", text: "RELAY_FWD=02 (hop-2 ACKed)" },
         ],
       },
-      cross: {
-        world: "multivendor_nrf52840_esp32c6_freertos",
-        medium: "Cross-ISA RF: ARM CM4 ↔ RISC-V RV32IMAC",
-        maxUs: 12000,
+      can: {
+        world: "freertos_s32k344_esp32c6_can",
+        medium: "Wired ISO 11898 CAN Bus (20 µs quantum)",
+        mediumKind: "cable",
+        busColor: 0xf59e0b,
+        maxUs: 14000,
         nodes: [
-          { id: 0, name: "node0", mcu: "nrf52840 · CM4", x: -1.75, z: 0, color: 0x38bdf8 },
-          { id: 1, name: "node1", mcu: "esp32c6 · RV32", x: 1.75, z: 0, color: 0xf97316 },
+          { id: 0, name: "s32k344_node", mcu: "s32k344 · CM7", x: -1.75, z: 0, color: 0x38bdf8, rf: false },
+          { id: 1, name: "esp32c6_node", mcu: "esp32c6 · RV32", x: 1.75, z: 0, color: 0xf59e0b, rf: false },
         ],
         packets: [
-          { startUs: 2400, endUs: 3200, from: 0, to: 1, color: 0x38bdf8 },
-          { startUs: 3392, endUs: 3744, from: 1, to: 0, color: 0xfacc15 },
-          { startUs: 6000, endUs: 6800, from: 0, to: 1, color: 0x38bdf8 },
-          { startUs: 6992, endUs: 7344, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 2200, endUs: 3200, from: 0, to: 1, color: 0xf59e0b },
+          { startUs: 4100, endUs: 5100, from: 1, to: 0, color: 0x38bdf8 },
+          { startUs: 6800, endUs: 7800, from: 0, to: 1, color: 0xf59e0b },
+          { startUs: 8700, endUs: 9700, from: 1, to: 0, color: 0x38bdf8 },
         ],
         logs: [
-          { tUs: 900, node: "node0", text: "ARM Cortex-M4 FRustOS booted" },
-          { tUs: 1100, node: "node1", text: "RISC-V ESP32-C6 FRustOS booted" },
-          { tUs: 2400, node: "node0", text: "TX 802.15.4 frame #1" },
-          { tUs: 3750, node: "node1", text: "RX_OK=01 (RISC-V IEEE 802.15.4)" },
-          { tUs: 6000, node: "node0", text: "TX 802.15.4 frame #2" },
-          { tUs: 7350, node: "node1", text: "RX_OK=02 (RISC-V IEEE 802.15.4)" },
+          { tUs: 600, node: "s32k344", text: "NXP FlexCAN initialized (500 kbps)" },
+          { tUs: 850, node: "esp32c6", text: "RISC-V TWAI controller armed" },
+          { tUs: 2200, node: "s32k344", text: "CAN TX std_id=0x120 len=8 ping #1" },
+          { tUs: 3250, node: "esp32c6", text: "TWAI RX id=0x120 -> pong #1" },
+          { tUs: 5150, node: "s32k344", text: "FlexCAN RX id=0x121 (ACK OK)" },
+          { tUs: 6800, node: "s32k344", text: "CAN TX std_id=0x120 len=8 ping #2" },
+          { tUs: 9750, node: "s32k344", text: "FlexCAN RX id=0x121 (pong #2)" },
         ],
       },
     };
@@ -1201,29 +1209,95 @@ clang ... main.c \
       silk.position.set(0.1, BOARD_T + 0.0015, BOARD_D / 2 - 0.1);
       group.add(silk);
 
-      // Gold Inverted-F PCB antenna
-      const antPts = [];
-      for (let i = 0; i <= 6; i++) {
-        const ax = -0.14 + i * 0.045;
-        antPts.push(new THREE.Vector3(ax, 0, i % 2 ? -0.06 : 0.06));
-        antPts.push(new THREE.Vector3(ax + 0.0225, 0, i % 2 ? -0.06 : 0.06));
-      }
-      const antGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(antPts), 72, 0.006, 6, false);
-      const ant = new THREE.Mesh(antGeo, new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.3 }));
-      const antLocal = new THREE.Vector3(BOARD_W / 2 - 0.24, BOARD_T + 0.004, -BOARD_D / 2 + 0.22);
-      ant.position.copy(antLocal);
-      group.add(ant);
+      let antWorld = new THREE.Vector3(node.x, BOARD_T + 0.04, node.z);
+      let haloMat = null;
+      if (node.rf) {
+        // Gold Inverted-F PCB antenna
+        const antPts = [];
+        for (let i = 0; i <= 6; i++) {
+          const ax = -0.14 + i * 0.045;
+          antPts.push(new THREE.Vector3(ax, 0, i % 2 ? -0.06 : 0.06));
+          antPts.push(new THREE.Vector3(ax + 0.0225, 0, i % 2 ? -0.06 : 0.06));
+        }
+        const antGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(antPts), 72, 0.006, 6, false);
+        const ant = new THREE.Mesh(antGeo, new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.3 }));
+        const antLocal = new THREE.Vector3(BOARD_W / 2 - 0.24, BOARD_T + 0.004, -BOARD_D / 2 + 0.22);
+        ant.position.copy(antLocal);
+        group.add(ant);
 
-      // RadioHalo ring around antenna
-      const haloMat = new THREE.MeshBasicMaterial({ color: node.color, transparent: true, opacity: 0.22, toneMapped: false });
-      const halo = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.194, 64), haloMat);
-      halo.rotation.x = -Math.PI / 2;
-      halo.position.set(antLocal.x, antLocal.y + 0.003, antLocal.z);
-      group.add(halo);
+        // RadioHalo ring around antenna
+        haloMat = new THREE.MeshBasicMaterial({ color: node.color, transparent: true, opacity: 0.22, toneMapped: false });
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.194, 64), haloMat);
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.set(antLocal.x, antLocal.y + 0.003, antLocal.z);
+        group.add(halo);
+        antWorld = new THREE.Vector3(node.x + antLocal.x, antLocal.y + 0.02, node.z + antLocal.z);
+      }
 
       group.position.set(node.x, 0, node.z);
-      const antWorld = new THREE.Vector3(node.x + antLocal.x, antLocal.y + 0.04, node.z + antLocal.z);
-      return { group, antWorld, ledMat, haloMat, baseColor: node.color };
+      const portWorld = new THREE.Vector3(node.x, BOARD_T + 0.03, node.z - BOARD_D / 2 + 0.04);
+      return { group, antWorld, portWorld, ledMat, haloMat, baseColor: node.color };
+    }
+
+    const DOME_GEO = new THREE.SphereGeometry(1, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+    const BALL_GEO = new THREE.SphereGeometry(1, 16, 16);
+
+    function makeFieldMaterial(colorHex) {
+      const m = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uOpacity: { value: 0 },
+        },
+        vertexShader: `
+          varying vec3 vN; varying vec3 vV;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vN = normalize(mat3(modelMatrix) * normal);
+            vV = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform vec3 uColor; uniform float uOpacity;
+          varying vec3 vN; varying vec3 vV;
+          void main() {
+            float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
+            gl_FragColor = vec4(uColor * rim, rim * uOpacity);
+          }`,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      m.toneMapped = false;
+      return m;
+    }
+
+    function makeGlowMaterial(colorHex, opacity) {
+      return new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      });
+    }
+
+    function makePlug(at, colorHex) {
+      const plug = new THREE.Group();
+      plug.position.copy(at);
+      const body = new THREE.Mesh(
+        new RoundedBoxGeometry(0.13, 0.07, 0.1, 2, 0.012),
+        new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.45 })
+      );
+      plug.add(body);
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.05, 0.018),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 })
+      );
+      band.position.set(0, 0, -0.058);
+      plug.add(band);
+      return plug;
     }
 
     function loadScenario(key) {
@@ -1244,26 +1318,71 @@ clang ... main.c \
         nodeVisuals.set(n.id, vis);
       }
 
-      for (const p of sc.packets) {
-        const from = nodeVisuals.get(p.from).antWorld;
-        const to = nodeVisuals.get(p.to).antWorld;
-        const mid = new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5);
-        mid.y += 0.72;
-        const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-        const arcGeo = new THREE.TubeGeometry(curve, 48, 0.011, 8, false);
-        const arcMat = new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.22, toneMapped: false });
-        const arc = new THREE.Mesh(arcGeo, arcMat);
-        arc.visible = false;
-        dynamicGroup.add(arc);
+      if (sc.mediumKind === "rf") {
+        // Exact SessionStage RadioWaves: 3 concentric expanding Fresnel field domes per packet.
+        for (const p of sc.packets) {
+          const origin = nodeVisuals.get(p.from).antWorld;
+          const domes = DOME_LAGS.map((lag) => {
+            const mat = makeFieldMaterial(p.color);
+            const mesh = new THREE.Mesh(DOME_GEO, mat);
+            mesh.position.copy(origin);
+            mesh.visible = false;
+            dynamicGroup.add(mesh);
+            return { mesh, mat, lag };
+          });
+          packetMeshes.push({ kind: "rf", pkt: p, domes, reach: sc.reach });
+        }
+      } else {
+        // Exact SessionStage Cable + Plugs + CableComets: physical harness with white-hot head + 28-step trail.
+        const p0 = nodeVisuals.get(0).portWorld;
+        const p1 = nodeVisuals.get(1).portWorld;
+        dynamicGroup.add(makePlug(p0, sc.busColor));
+        dynamicGroup.add(makePlug(p1, sc.busColor));
 
-        const pulse = new THREE.Mesh(
-          new THREE.SphereGeometry(0.075, 16, 16),
-          new THREE.MeshBasicMaterial({ color: p.color, toneMapped: false })
+        const cablePts = [
+          p0.clone(),
+          new THREE.Vector3(p0.x, 0.018, p0.z - 0.55),
+          new THREE.Vector3(0, 0.018, p0.z - 0.72),
+          new THREE.Vector3(p1.x, 0.018, p1.z - 0.55),
+          p1.clone(),
+        ];
+        const cableCurve = new THREE.CatmullRomCurve3(cablePts, false, "catmullrom", 0.35);
+        const cableMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(cableCurve, 96, CABLE_RADIUS, 12, false),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x2c2e33,
+            roughness: 0.42,
+            clearcoat: 0.25,
+            clearcoatRoughness: 0.5,
+            emissive: sc.busColor,
+            emissiveIntensity: 0.08,
+          })
         );
-        pulse.visible = false;
-        dynamicGroup.add(pulse);
+        dynamicGroup.add(cableMesh);
 
-        packetMeshes.push({ mesh: pulse, arc, curve, pkt: p });
+        const revPts = [...cablePts].reverse();
+        const revCurve = new THREE.CatmullRomCurve3(revPts, false, "catmullrom", 0.35);
+
+        for (const p of sc.packets) {
+          const curve = p.from === 0 ? cableCurve : revCurve;
+          const group = new THREE.Group();
+          group.visible = false;
+          const head = new THREE.Mesh(BALL_GEO, makeGlowMaterial(0xffffff, 1));
+          head.scale.setScalar(CABLE_RADIUS * 0.85);
+          group.add(head);
+          const halo = new THREE.Mesh(BALL_GEO, makeGlowMaterial(p.color, 0.35));
+          halo.scale.setScalar(CABLE_RADIUS * 2.2);
+          group.add(halo);
+          const trail = Array.from({ length: STREAK }, (_, i) => {
+            const k = 1 - i / STREAK;
+            const m = new THREE.Mesh(BALL_GEO, makeGlowMaterial(p.color, 0.5 * k * k));
+            m.scale.setScalar(CABLE_RADIUS * (0.4 + 0.8 * k));
+            group.add(m);
+            return m;
+          });
+          dynamicGroup.add(group);
+          packetMeshes.push({ kind: "cable", pkt: p, curve, group, head, halo, trail });
+        }
       }
 
       consoleLog.innerHTML = sc.logs
@@ -1279,17 +1398,40 @@ clang ... main.c \
 
       const activeNodes = new Set();
       for (const item of packetMeshes) {
-        const { mesh, arc, curve, pkt } = item;
-        if (cursorUs >= pkt.startUs && cursorUs <= pkt.endUs) {
-          const alpha = (cursorUs - pkt.startUs) / Math.max(1, pkt.endUs - pkt.startUs);
-          mesh.visible = true;
-          arc.visible = true;
-          curve.getPoint(alpha, mesh.position);
+        const { pkt } = item;
+        const rawProgress = (cursorUs - pkt.startUs) / Math.max(1, pkt.endUs - pkt.startUs);
+        const inWindow = cursorUs >= pkt.startUs && cursorUs <= pkt.endUs;
+        if (inWindow) {
           activeNodes.add(pkt.from);
           activeNodes.add(pkt.to);
+        }
+
+        if (item.kind === "rf") {
+          for (const d of item.domes) {
+            const t = rawProgress - d.lag;
+            const on = t > 0 && t < 1;
+            d.mesh.visible = on;
+            if (on) {
+              const r = Math.max(0.05, t * item.reach);
+              d.mesh.scale.set(r, r * 0.45, r);
+              d.mat.uniforms.uOpacity.value = 0.85 * (1 - t) * (1 - t);
+            } else {
+              d.mat.uniforms.uOpacity.value = 0;
+            }
+          }
         } else {
-          mesh.visible = false;
-          arc.visible = false;
+          const on = inWindow && rawProgress < 1;
+          item.group.visible = on;
+          if (on) {
+            const pos = item.curve.getPointAt(Math.min(Math.max(rawProgress, 0), 1));
+            item.head.position.copy(pos);
+            item.halo.position.copy(pos);
+            item.trail.forEach((m, i) => {
+              const t = rawProgress - (i + 1) * 0.004;
+              m.visible = t >= 0;
+              if (t >= 0) m.position.copy(item.curve.getPointAt(Math.min(Math.max(t, 0), 1)));
+            });
+          }
         }
       }
 
@@ -1298,7 +1440,7 @@ clang ... main.c \
         vis.ledMat.color.setHex(on ? 0x34d399 : 0x1f3a2f);
         vis.ledMat.emissive.setHex(on ? 0x34d399 : 0x000000);
         vis.ledMat.emissiveIntensity = on ? 4 : 0;
-        vis.haloMat.opacity = on ? 0.65 : 0.2;
+        if (vis.haloMat) vis.haloMat.opacity = on ? 0.65 : 0.2;
       }
 
       let active = 0;
