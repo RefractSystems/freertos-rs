@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FRustOS — Free Rust RTOS with a Drop-In FreeRTOS C ABI</title>
+  <meta name="description" content="FRustOS (frustos.com): #![forbid(unsafe_code)] kernel core, generational task handles, Cortex-M33 PSPLIM stack guards, and Kani/Verus formal proofs verified on multi-board VirtMCU simulation." />
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #101624;
+      --surface-2: #161f33;
+      --line: #23304c;
+      --fg: #edf2ff;
+      --fg-muted: #9aa9c9;
+      --accent: #f97316;
+      --accent-2: #38bdf8;
+      --green: #34d399;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(1200px 600px at 50% -120px, rgba(56,189,248,0.12), transparent),
+                  radial-gradient(900px 500px at 80% 10%, rgba(249,115,22,0.10), transparent),
+                  var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      line-height: 1.55;
+      scroll-behavior: smooth;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    nav {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(8, 11, 18, 0.8);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 62px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-badge {
+      padding: 3px 8px; border-radius: 6px; font-family: var(--mono); font-size: 11px;
+      background: rgba(249,115,22,0.14); color: var(--accent); border: 1px solid rgba(249,115,22,0.35);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--fg-muted); }
+    .nav-links a:hover { color: var(--fg); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+      transition: transform .12s ease, border-color .12s ease, opacity .12s ease;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent-2); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: rgba(249,115,22,0.6); color: #fff;
+    }
+    .btn-primary:hover { border-color: #fff; }
+    .hero { padding: 72px 0 48px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 12px; color: var(--accent-2);
+      padding: 5px 12px; border-radius: 999px;
+      background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.28);
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      max-width: 820px;
+    }
+    .hero p.lead {
+      font-size: 1.12rem; color: var(--fg-muted); max-width: 720px; margin: 0 0 28px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 34px; }
+    .stats-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+    }
+    .stat {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat .k { font-family: var(--mono); font-size: 11px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    section { padding: 48px 0; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    h2 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .sub { color: var(--fg-muted); font-size: 0.95rem; margin: 4px 0 0; }
+
+    /* Interactive 3D Replay Stage */
+    .replay-shell {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .replay-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2);
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      font-family: var(--mono); font-size: 12px; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--fg-muted); cursor: pointer;
+    }
+    .tab.active {
+      background: rgba(56,189,248,0.14); color: var(--accent-2); border-color: rgba(56,189,248,0.45);
+    }
+    .replay-grid { display: grid; grid-template-columns: 1.65fr 1fr; min-height: 410px; }
+    @media (max-width: 900px) { .replay-grid { grid-template-columns: 1fr; } }
+    .stage-wrap { position: relative; min-height: 360px; background: #060911; }
+    #stageCanvas { width: 100%; height: 100%; display: block; min-height: 360px; }
+    .stage-overlay {
+      position: absolute; top: 12px; left: 12px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 4px;
+      font-family: var(--mono); font-size: 11px; color: var(--fg-muted);
+      background: rgba(8,11,18,0.72); border: 1px solid var(--line); padding: 8px 10px; border-radius: 8px;
+    }
+    .stage-hint {
+      position: absolute; bottom: 12px; right: 12px; pointer-events: none;
+      font-family: var(--mono); font-size: 11px; color: var(--fg-muted);
+      background: rgba(8,11,18,0.72); padding: 4px 8px; border-radius: 6px;
+    }
+    .console-pane {
+      border-left: 1px solid var(--line); display: flex; flex-direction: column; background: #0b101b;
+    }
+    @media (max-width: 900px) { .console-pane { border-left: none; border-top: 1px solid var(--line); } }
+    .console-head {
+      padding: 10px 14px; font-family: var(--mono); font-size: 12px; color: var(--fg-muted);
+      border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center;
+    }
+    .console-body {
+      padding: 12px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.65;
+      overflow-y: auto; flex: 1; max-height: 360px;
+    }
+    .log-line { display: flex; gap: 8px; padding: 2px 0; opacity: 0.38; transition: opacity .15s; }
+    .log-line.active { opacity: 1; }
+    .log-t { color: var(--accent-2); min-width: 66px; }
+    .log-n { color: var(--accent); min-width: 58px; }
+    .transport {
+      display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+      border-top: 1px solid var(--line); background: var(--surface-2); flex-wrap: wrap;
+    }
+    .transport input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--accent); }
+    .vtime-readout { font-family: var(--mono); font-size: 12px; color: var(--fg-muted); min-width: 120px; text-align: right; }
+
+    /* C vs Rust Comparison */
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+    }
+    .badge-red {
+      display: inline-block; font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 6px;
+      background: rgba(248,113,113,0.14); color: var(--red); border: 1px solid rgba(248,113,113,0.35);
+    }
+    .badge-green {
+      display: inline-block; font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 6px;
+      background: rgba(52,211,153,0.14); color: var(--green); border: 1px solid rgba(52,211,153,0.35);
+    }
+    pre.term {
+      margin: 12px 0 0; padding: 14px; border-radius: 10px; background: #060911; border: 1px solid var(--line);
+      font-family: var(--mono); font-size: 12px; overflow-x: auto; line-height: 1.6;
+    }
+
+    /* 3D Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .scene-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .scene-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; background: #060911; }
+    .scene-card .body { padding: 14px 16px; }
+    .scene-card h3 { margin: 0 0 6px; font-size: 15px; }
+    .scene-card p { margin: 0; font-size: 13px; color: var(--fg-muted); }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 28px 0 48px; margin-top: 32px;
+      color: var(--fg-muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-inner">
+      <div class="brand">
+        <span>FRustOS</span>
+        <span class="brand-badge">frustos.com · Free Rust RTOS</span>
+      </div>
+      <div class="nav-links">
+        <a href="#replay">3D Replay</a>
+        <a href="#safety">C vs Rust</a>
+        <a href="#scenes">3D Hardware</a>
+        <a class="btn" href="https://github.com/RefractSystems/frustos" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">#![forbid(unsafe_code)] · Drop-in FreeRTOS C ABI · VirtMCU Verified</div>
+      <h1>Free Rust RTOS with a Drop-In FreeRTOS C ABI.</h1>
+      <p class="lead">
+        <strong>FRustOS</strong> rewrites the FreeRTOS scheduler and synchronization primitives in safe Rust
+        (<code>#![forbid(unsafe_code)]</code> kernel core), adds generational handle validation and
+        hardware <code>PSPLIM</code> stack guards, and proves multi-vendor ARM &amp; RISC-V behavior
+        deterministically in <a href="https://virtmcu.com/session#ci-sessions" style="color:var(--accent-2);text-decoration:underline;">VirtMCU CI</a>.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#replay">Play Interactive 3D Replay</a>
+        <a class="btn" href="https://github.com/RefractSystems/frustos" target="_blank" rel="noopener">Explore RefractSystems/frustos</a>
+        <a class="btn" href="https://virtmcu.com/session#ci-sessions" target="_blank" rel="noopener">Live CI Sessions on VirtMCU</a>
+      </div>
+      <div class="stats-row">
+        <div class="stat"><div class="k">Kernel Core</div><div class="v">#![forbid(unsafe_code)]</div></div>
+        <div class="stat"><div class="k">Architectures</div><div class="v">CM4 · CM33 · CM0+ · RV32</div></div>
+        <div class="stat"><div class="k">Formal Proofs</div><div class="v">Kani + Verus + MIRI</div></div>
+        <div class="stat"><div class="k">Silicon Vendors</div><div class="v">Nordic · NXP · ST · Espressif · GD · SiLabs</div></div>
+      </div>
+    </section>
+
+    <section id="replay">
+      <div class="section-head">
+        <div>
+          <h2>Interactive 3D Simulation Replay</h2>
+          <p class="sub">Scrub deterministic virtual time (<code>vtime_ns</code>) across multi-board RF links and inspect synchronized UART logs.</p>
+        </div>
+        <a class="btn" href="https://virtmcu.com/session#ci-sessions" target="_blank" rel="noopener">Open Full Inspector in VirtMCU →</a>
+      </div>
+
+      <div class="replay-shell">
+        <div class="replay-toolbar">
+          <div class="tabs">
+            <button class="tab active" data-scenario="relay">3-Node nRF52840 802.15.4 Relay (C → FRustOS → C)</button>
+            <button class="tab" data-scenario="cross">Cross-Arch ARM CM4 ↔ RISC-V ESP32-C6</button>
+          </div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--green);">● Deterministic PDES Replay</span>
+        </div>
+
+        <div class="replay-grid">
+          <div class="stage-wrap">
+            <canvas id="stageCanvas"></canvas>
+            <div class="stage-overlay" id="stageMeta">
+              <div><strong>World:</strong> nrf52840_3node_line</div>
+              <div><strong>Medium:</strong> IEEE 802.15.4 RF (20 µs quantum)</div>
+            </div>
+            <div class="stage-hint">Drag to orbit · Scroll to zoom</div>
+          </div>
+
+          <div class="console-pane">
+            <div class="console-head">
+              <span>Synchronized UART Console</span>
+              <span id="eventCount">0 / 0 events</span>
+            </div>
+            <div class="console-body" id="consoleLog"></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button class="btn" id="playBtn">Pause</button>
+          <input type="range" id="scrubber" min="0" max="20000" value="0" step="50" />
+          <div class="vtime-readout" id="vtimeLabel">0.00 / 20.00 ms</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety">
+      <div class="section-head">
+        <div>
+          <h2>C FreeRTOS vs. FRustOS: Same Guest Firmware, Different Failure Mode</h2>
+          <p class="sub">Both ELFs compile the exact same <code>tests/stack_guard_guest.c</code> and intentionally corrupt the task stack canary before <code>taskYIELD()</code>.</p>
+        </div>
+      </div>
+      <div class="compare-grid">
+        <div class="card">
+          <span class="badge-red">Upstream C FreeRTOS v11.1.0</span>
+          <h3 style="margin:10px 0 4px;">Silently continues after corruption</h3>
+          <p class="sub">With default <code>configCHECK_FOR_STACK_OVERFLOW = 0</code>, the context switch succeeds and execution continues past the corrupted stack.</p>
+          <pre class="term">STATIC_OK
+OVERFLOW_START
+<span style="color:var(--red);font-weight:700;">AFTER_OVERFLOW   &lt;-- silently ran past overflow</span></pre>
+        </div>
+        <div class="card">
+          <span class="badge-green">FRustOS (Safe Rust Kernel)</span>
+          <h3 style="margin:10px 0 4px;">Caught before context-switch corruption</h3>
+          <p class="sub">Pre-switch canary validation (and hardware <code>PSPLIM</code> on Cortex-M33) traps deterministically before switching out.</p>
+          <pre class="term">STATIC_OK
+OVERFLOW_START
+<span style="color:var(--green);font-weight:700;">STACK_OVERFLOW_CAUGHT  &lt;-- trapped pre-switch</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="scenes">
+      <div class="section-head">
+        <div>
+          <h2>Multi-Vendor 3D Hardware CI Scenarios</h2>
+          <p class="sub">Every push to <code>RefractSystems/frustos</code> runs bit-identical QEMU + PDES simulations across ARM Cortex-M and RISC-V silicon.</p>
+        </div>
+      </div>
+      <div class="gallery">
+        <div class="scene-card">
+          <img src="images/nrf52840_3node_line.webp" alt="3-Node nRF52840 Relay 3D Scene" loading="lazy" />
+          <div class="body"><h3>3-Node nRF52840 802.15.4 Relay</h3><p>C sender → FRustOS Rust relay → C sink with Imm-ACK turnaround.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/multivendor_nrf52840_esp32c6_freertos.webp" alt="nRF52840 and ESP32-C6 Cross-Arch Pair" loading="lazy" />
+          <div class="body"><h3>ARM Cortex-M4 ↔ RISC-V ESP32-C6</h3><p>Heterogeneous IEEE 802.15.4 wireless link across two ISAs.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/freertos_s32k344_esp32c6_can.webp" alt="S32K344 FlexCAN to ESP32-C6 TWAI" loading="lazy" />
+          <div class="body"><h3>NXP S32K344 FlexCAN ↔ ESP32-C6 TWAI</h3><p>Cross-vendor ISO 11898 CAN bus ping-pong under FRustOS.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/freertos_s32k344_s32g274a_eth.webp" alt="S32K344 GMAC to S32G274A PFE Ethernet" loading="lazy" />
+          <div class="body"><h3>S32K344 GMAC ↔ S32G274A Ethernet</h3><p>Automotive MCU-to-gateway Ethernet frame exchange.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/freertos_s32k344_s32g274a_can.webp" alt="S32K344 to S32G274A FlexCAN" loading="lazy" />
+          <div class="body"><h3>S32K344 ↔ S32G274A FlexCAN</h3><p>Rust Cortex-M7 + C Cortex-M7 automotive CAN benchmark.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/freertos_s32k344_s32g274a_uart.webp" alt="S32K344 LPUART1 to S32G274A LINFLEXD1" loading="lazy" />
+          <div class="body"><h3>S32K344 LPUART ↔ S32G274A LINFLEXD</h3><p>Cross-chip serial ping-pong under FRustOS.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/efr32mg21_wstk_lcd.webp" alt="EFR32MG21 Sharp Memory LCD" loading="lazy" />
+          <div class="body"><h3>EFR32MG21 Cortex-M33 + Sharp LCD</h3><p>Synchronous SPI master rendering live frames to LS013B7DH03.</p></div>
+        </div>
+        <div class="scene-card">
+          <img src="images/gd32w515_eval_lcd.webp" alt="GD32W515-EVAL ST7735S LCD" loading="lazy" />
+          <div class="body"><h3>GD32W515-EVAL + ST7735S IPS LCD</h3><p>Cortex-M33 SPI RGB framebuffer demo under FRustOS.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>FRustOS (<strong>frustos.com</strong>) · Apache-2.0 / MIT · Built by RefractSystems</span>
+      <span><a href="https://github.com/RefractSystems/frustos">GitHub</a> · <a href="https://virtmcu.com">VirtMCU</a></span>
+    </footer>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const SCENARIOS = {
+      relay: {
+        world: "nrf52840_3node_line",
+        medium: "IEEE 802.15.4 RF (20 µs quantum)",
+        maxUs: 20000,
+        nodes: [
+          { id: 0, label: "Node 0 · Sender (C)", x: -4.2, color: 0x38bdf8 },
+          { id: 1, label: "Node 1 · Relay (FRustOS)", x: 0, color: 0xf97316 },
+          { id: 2, label: "Node 2 · Sink (C)", x: 4.2, color: 0x34d399 },
+        ],
+        links: [[0, 1], [1, 2]],
+        packets: [
+          { startUs: 4950, endUs: 5750, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 5940, endUs: 6290, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 6950, endUs: 7750, from: 1, to: 2, color: 0xf97316 },
+          { startUs: 7940, endUs: 8290, from: 2, to: 1, color: 0xfacc15 },
+          { startUs: 10950, endUs: 11750, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 11940, endUs: 12290, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 12950, endUs: 13750, from: 1, to: 2, color: 0xf97316 },
+          { startUs: 13940, endUs: 14290, from: 2, to: 1, color: 0xfacc15 },
+        ],
+        logs: [
+          { tUs: 880, node: "node0..2", text: "nRF52840 radios armed (TASKS_RXEN)" },
+          { tUs: 4950, node: "node0", text: "TX Data seq=01 (19B 802.15.4 AR=1)" },
+          { tUs: 5940, node: "node1", text: "Imm-Ack seq=01 sent (TIFS 192µs)" },
+          { tUs: 6300, node: "node0", text: "SENDER_TX_ACKED=01" },
+          { tUs: 6950, node: "node1", text: "FRustOS relay forwarding seq=01" },
+          { tUs: 7760, node: "node2", text: "SINK_RX=01" },
+          { tUs: 8300, node: "node1", text: "RELAY_FWD=01 (hop-2 ACKed)" },
+          { tUs: 10950, node: "node0", text: "TX Data seq=02 (19B 802.15.4 AR=1)" },
+          { tUs: 12300, node: "node0", text: "SENDER_TX_ACKED=02" },
+          { tUs: 13760, node: "node2", text: "SINK_RX=02" },
+          { tUs: 14300, node: "node1", text: "RELAY_FWD=02 (hop-2 ACKed)" },
+        ],
+      },
+      cross: {
+        world: "multivendor_nrf52840_esp32c6_freertos",
+        medium: "Cross-ISA RF: ARM CM4 ↔ RISC-V RV32IMAC",
+        maxUs: 12000,
+        nodes: [
+          { id: 0, label: "Node 0 · nRF52840 (ARM)", x: -2.8, color: 0x38bdf8 },
+          { id: 1, label: "Node 1 · ESP32-C6 (RISC-V)", x: 2.8, color: 0xf97316 },
+        ],
+        links: [[0, 1]],
+        packets: [
+          { startUs: 2400, endUs: 3200, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 3392, endUs: 3744, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 6000, endUs: 6800, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 6992, endUs: 7344, from: 1, to: 0, color: 0xfacc15 },
+        ],
+        logs: [
+          { tUs: 900, node: "node0", text: "ARM Cortex-M4 FRustOS booted" },
+          { tUs: 1100, node: "node1", text: "RISC-V ESP32-C6 FRustOS booted" },
+          { tUs: 2400, node: "node0", text: "TX 802.15.4 frame #1" },
+          { tUs: 3750, node: "node1", text: "RX_OK=01 (RISC-V IEEE 802.15.4)" },
+          { tUs: 6000, node: "node0", text: "TX 802.15.4 frame #2" },
+          { tUs: 7350, node: "node1", text: "RX_OK=02 (RISC-V IEEE 802.15.4)" },
+        ],
+      },
+    };
+
+    const canvas = document.getElementById("stageCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060911);
+
+    const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 100);
+    camera.position.set(0, 4.4, 8.2);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.4, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.1);
+    dir.position.set(5, 8, 6);
+    scene.add(dir);
+
+    const grid = new THREE.GridHelper(16, 16, 0x23304c, 0x12192b);
+    grid.position.y = -0.35;
+    scene.add(grid);
+
+    const dynamicGroup = new THREE.Group();
+    scene.add(dynamicGroup);
+
+    let activeKey = "relay";
+    let cursorUs = 0;
+    let playing = true;
+    let packetMeshes = [];
+
+    const scrubber = document.getElementById("scrubber");
+    const playBtn = document.getElementById("playBtn");
+    const vtimeLabel = document.getElementById("vtimeLabel");
+    const consoleLog = document.getElementById("consoleLog");
+    const eventCount = document.getElementById("eventCount");
+    const stageMeta = document.getElementById("stageMeta");
+
+    function makeBoardMesh(node) {
+      const group = new THREE.Group();
+      const pcb = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.22, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.45, metalness: 0.25 })
+      );
+      group.add(pcb);
+      const chip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.18, 0.75),
+        new THREE.MeshStandardMaterial({ color: node.color, emissive: node.color, emissiveIntensity: 0.28 })
+      );
+      chip.position.y = 0.2;
+      group.add(chip);
+      group.position.set(node.x, 0, 0);
+      return group;
+    }
+
+    function loadScenario(key) {
+      activeKey = key;
+      const sc = SCENARIOS[key];
+      cursorUs = 0;
+      scrubber.max = String(sc.maxUs);
+      scrubber.value = "0";
+      stageMeta.innerHTML = `<div><strong>World:</strong> ${sc.world}</div><div><strong>Medium:</strong> ${sc.medium}</div>`;
+
+      while (dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
+      packetMeshes = [];
+
+      const byId = new Map();
+      for (const n of sc.nodes) {
+        const m = makeBoardMesh(n);
+        dynamicGroup.add(m);
+        byId.set(n.id, new THREE.Vector3(n.x, 0.35, 0));
+      }
+      for (const [a, b] of sc.links) {
+        const geo = new THREE.BufferGeometry().setFromPoints([byId.get(a), byId.get(b)]);
+        const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+        dynamicGroup.add(new THREE.Line(geo, mat));
+      }
+      for (const p of sc.packets) {
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 16, 16),
+          new THREE.MeshBasicMaterial({ color: p.color })
+        );
+        sphere.visible = false;
+        dynamicGroup.add(sphere);
+        packetMeshes.push({ mesh: sphere, pkt: p, from: byId.get(p.from), to: byId.get(p.to) });
+      }
+
+      consoleLog.innerHTML = sc.logs
+        .map((l, idx) => `<div class="log-line" data-idx="${idx}" data-t="${l.tUs}"><span class="log-t">${(l.tUs / 1000).toFixed(2)}ms</span><span class="log-n">${l.node}</span><span>${l.text}</span></div>`)
+        .join("");
+      updateFrame();
+    }
+
+    function updateFrame() {
+      const sc = SCENARIOS[activeKey];
+      scrubber.value = String(Math.round(cursorUs));
+      vtimeLabel.textContent = `${(cursorUs / 1000).toFixed(2)} / ${(sc.maxUs / 1000).toFixed(2)} ms`;
+
+      for (const item of packetMeshes) {
+        const { mesh, pkt, from, to } = item;
+        if (cursorUs >= pkt.startUs && cursorUs <= pkt.endUs) {
+          const alpha = (cursorUs - pkt.startUs) / Math.max(1, pkt.endUs - pkt.startUs);
+          mesh.visible = true;
+          mesh.position.lerpVectors(from, to, alpha);
+          mesh.position.y += Math.sin(alpha * Math.PI) * 0.65;
+        } else {
+          mesh.visible = false;
+        }
+      }
+
+      let active = 0;
+      for (const row of consoleLog.querySelectorAll(".log-line")) {
+        const t = Number(row.getAttribute("data-t"));
+        const on = cursorUs >= t;
+        row.classList.toggle("active", on);
+        if (on) active++;
+      }
+      eventCount.textContent = `${active} / ${sc.logs.length} events`;
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(300, rect.width);
+      const h = Math.max(360, rect.height);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadScenario(btn.getAttribute("data-scenario"));
+      });
+    });
+
+    playBtn.addEventListener("click", () => {
+      playing = !playing;
+      playBtn.textContent = playing ? "Pause" : "Play";
+    });
+
+    scrubber.addEventListener("input", () => {
+      playing = false;
+      playBtn.textContent = "Play";
+      cursorUs = Number(scrubber.value);
+      updateFrame();
+    });
+
+    loadScenario("relay");
+
+    let lastTs = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (playing) {
+        const sc = SCENARIOS[activeKey];
+        cursorUs = (cursorUs + dt * 2600) % sc.maxUs;
+        updateFrame();
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
