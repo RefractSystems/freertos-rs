@@ -23,8 +23,21 @@ const INITIAL_XPSR: u32 = 0x0100_0000;
 const INITIAL_EXC_RETURN: u32 = 0xFFFF_FFFD;
 /// `configMAX_SYSCALL_INTERRUPT_PRIORITY` (`5 << (8 - 3)` = `0xA0`).
 const MAX_SYSCALL_BASEPRI: u32 = 0xA0;
-/// 64 MHz / 1000 Hz - 1 = 63999.
+/// 64 MHz / 1000 Hz - 1 = 63999 (default when `vPortConfigureSysTick` is not called).
 const SYSTICK_RELOAD_1MS: u32 = 63_999;
+const SYSTICK_MAX_RELOAD: u32 = 0x00FF_FFFF;
+
+static SYSTICK_RELOAD: AtomicU32 = AtomicU32::new(SYSTICK_RELOAD_1MS);
+
+/// Configures the Cortex-M `SysTick` reload value for `cpu_hz` and `tick_hz`.
+#[unsafe(no_mangle)]
+pub extern "C" fn vPortConfigureSysTick(cpu_hz: u32, tick_hz: u32) {
+    if cpu_hz == 0 || tick_hz == 0 || cpu_hz < tick_hz {
+        return;
+    }
+    let reload = (cpu_hz / tick_hz).saturating_sub(1).min(SYSTICK_MAX_RELOAD);
+    SYSTICK_RELOAD.store(reload, Ordering::Release);
+}
 
 /// Pointer to the current task's `TaskControlBlock::stack_ptr` field.
 #[unsafe(no_mangle)]
@@ -191,7 +204,7 @@ pub fn start_scheduler_port(first_sp_ptr: *mut usize) {
 
         SYST_CSR.write_volatile(0);
         SYST_CVR.write_volatile(0);
-        SYST_RVR.write_volatile(SYSTICK_RELOAD_1MS);
+        SYST_RVR.write_volatile(SYSTICK_RELOAD.load(Ordering::Acquire));
         SYST_CSR.write_volatile(0x07); // CLKSOURCE | TICKINT | ENABLE
 
         core::arch::asm!(

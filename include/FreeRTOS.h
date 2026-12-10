@@ -54,6 +54,7 @@ void *pvPortMalloc(size_t xWantedSize);
 void vPortFree(void *pv);
 size_t xPortGetFreeHeapSize(void);
 void vApplicationMallocFailedHook(void);
+void vPortConfigureSysTick(uint32_t cpu_hz, uint32_t tick_hz);
 
 #ifdef __cplusplus
 }

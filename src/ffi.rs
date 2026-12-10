@@ -334,14 +334,17 @@ pub unsafe extern "C" fn vTaskStartScheduler() {
             return;
         }
     }
-    let first_sp_ptr = {
+    let (first_sp_ptr, first_stack_base) = {
         let mut k = KERNEL.lock();
         if k.start_scheduler().is_err() {
             return;
         }
-        k.current_stack_ptr_mut().unwrap_or(null_mut())
+        let sp = k.current_stack_ptr_mut().unwrap_or(null_mut());
+        let base = k.current_stack_check_info().map_or(0, |(b, _)| b);
+        (sp, base)
     };
     if !first_sp_ptr.is_null() {
+        port::set_current_psplim(first_stack_base);
         port::start_scheduler_port(first_sp_ptr);
     }
 }
@@ -394,7 +397,9 @@ pub unsafe extern "C" fn vTaskSwitchContext() {
     }
     let _next = k.select_next_task();
     let sp_ptr = k.current_stack_ptr_mut().unwrap_or(null_mut());
+    let next_stack_base = k.current_stack_check_info().map_or(0, |(b, _)| b);
     drop(k);
+    port::set_current_psplim(next_stack_base);
     port::set_current_sp_ptr(sp_ptr);
 }
 

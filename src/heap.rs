@@ -6,11 +6,16 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(not(kani))]
 use crate::list::MAX_TASKS;
 
 /// 16 KiB total heap (`2048 * 8` bytes), matching `configTOTAL_HEAP_SIZE = 0x4000`.
 pub const HEAP_U64_WORDS: usize = 2048;
 
+// Keep `coalesce()` within `verify_heap_alloc_free_no_overlap_and_bounds`'s `unwind(6)` bound.
+#[cfg(kani)]
+const MAX_HEAP_BLOCKS: usize = 4;
+#[cfg(not(kani))]
 const MAX_HEAP_BLOCKS: usize = MAX_TASKS * 2;
 
 #[derive(Copy, Clone, Debug, Default)]

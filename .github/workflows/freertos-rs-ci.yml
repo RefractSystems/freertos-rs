@@ -19,11 +19,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-          targets: thumbv7em-none-eabihf,riscv32imac-unknown-none-elf
+          targets: thumbv7em-none-eabihf,thumbv8m.main-none-eabihf,thumbv6m-none-eabi,riscv32imac-unknown-none-elf
       - run: cargo fmt --check
       - run: cargo test
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release --target thumbv7em-none-eabihf
+      - run: cargo build --release --target thumbv8m.main-none-eabihf
+      - run: cargo build --release --target thumbv6m-none-eabi
       - run: cargo build --release --target riscv32imac-unknown-none-elf
       - name: Stage demo ELFs
         run: |

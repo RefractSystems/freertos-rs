@@ -6,6 +6,7 @@ def "mcu"
     def "nrf52840"
     {
         string mcu = "nordic/nrf52840"
+        int icount_shift = 3
         string builder = "manifest-qom"
         string type = "arm-generic-fdt"
         string console = "sim/uart/0"

@@ -7,6 +7,7 @@ def "world"
         def "node0"
         {
             int node_id = 0
+            int icount_shift = 3
             string virtmcu:firmware_slot = "node0"
             string console = "sim/uart/0"
             string virtmcu:console = "uarte0"
@@ -196,6 +197,7 @@ def "world"
                 def "node1"
         {
             int node_id = 1
+            int icount_shift = 3
             string virtmcu:firmware_slot = "node1"
             string console = "sim/uart/1"
             string virtmcu:console = "uarte0"
@@ -385,6 +387,7 @@ def "world"
                 def "node2"
         {
             int node_id = 2
+            int icount_shift = 3
             string virtmcu:firmware_slot = "node2"
             string console = "sim/uart/2"
             string virtmcu:console = "uarte0"

@@ -30,6 +30,10 @@ def _bare_staticlib_impl(ctx):
         extra_inputs.append(dep_files[0])
     args.add("-D", "warnings")
     args.add("--cfg", "freertos_rs_panic_handler")
+    if tc.target_flag_value.startswith("thumbv8m"):
+        args.add("--cfg", "freertos_rs_cm33")
+    elif tc.target_flag_value.startswith("thumbv6m"):
+        args.add("--cfg", "freertos_rs_cm0p")
     args.add("-C", "panic=abort")
     args.add("-C", "opt-level=z")
     args.add("-o", out)
