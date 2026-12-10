@@ -650,7 +650,7 @@ OVERFLOW_START
       <div class="section-head">
         <div>
           <h2>Verified on multi-vendor silicon.</h2>
-          <p class="sub">Every push to <code>RefractSystems/frustos</code> runs bit-identical QEMU and PDES simulations across ARM Cortex-M and RISC-V.</p>
+          <p class="sub">Every push to <code>RefractSystems/frustos</code> runs bit-identical VirtMCU simulations across ARM Cortex-M and RISC-V.</p>
         </div>
       </div>
       <div class="gallery">
@@ -706,6 +706,12 @@ OVERFLOW_START
   <script type="module">
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    const BOARD_W = 1.7;
+    const BOARD_D = 1.15;
+    const BOARD_T = 0.05;
 
     const SCENARIOS = {
       relay: {
@@ -713,20 +719,19 @@ OVERFLOW_START
         medium: "IEEE 802.15.4 RF (20 µs quantum)",
         maxUs: 20000,
         nodes: [
-          { id: 0, label: "Node 0 · Sender (C)", x: -4.2, color: 0x2997ff },
-          { id: 1, label: "Node 1 · Relay (FRustOS)", x: 0, color: 0xff9f0a },
-          { id: 2, label: "Node 2 · Sink (C)", x: 4.2, color: 0x30d158 },
+          { id: 0, name: "node0", mcu: "nrf52840 · C", x: -3.1, z: 0, color: 0x38bdf8 },
+          { id: 1, name: "node1", mcu: "nrf52840 · FRustOS", x: 0, z: 0, color: 0x34d399 },
+          { id: 2, name: "node2", mcu: "nrf52840 · C", x: 3.1, z: 0, color: 0x38bdf8 },
         ],
-        links: [[0, 1], [1, 2]],
         packets: [
-          { startUs: 4950, endUs: 5750, from: 0, to: 1, color: 0x2997ff },
-          { startUs: 5940, endUs: 6290, from: 1, to: 0, color: 0xffd60a },
-          { startUs: 6950, endUs: 7750, from: 1, to: 2, color: 0xff9f0a },
-          { startUs: 7940, endUs: 8290, from: 2, to: 1, color: 0xffd60a },
-          { startUs: 10950, endUs: 11750, from: 0, to: 1, color: 0x2997ff },
-          { startUs: 11940, endUs: 12290, from: 1, to: 0, color: 0xffd60a },
-          { startUs: 12950, endUs: 13750, from: 1, to: 2, color: 0xff9f0a },
-          { startUs: 13940, endUs: 14290, from: 2, to: 1, color: 0xffd60a },
+          { startUs: 4950, endUs: 5750, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 5940, endUs: 6290, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 6950, endUs: 7750, from: 1, to: 2, color: 0x34d399 },
+          { startUs: 7940, endUs: 8290, from: 2, to: 1, color: 0xfacc15 },
+          { startUs: 10950, endUs: 11750, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 11940, endUs: 12290, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 12950, endUs: 13750, from: 1, to: 2, color: 0x34d399 },
+          { startUs: 13940, endUs: 14290, from: 2, to: 1, color: 0xfacc15 },
         ],
         logs: [
           { tUs: 880, node: "node0..2", text: "nRF52840 radios armed (TASKS_RXEN)" },
@@ -747,15 +752,14 @@ OVERFLOW_START
         medium: "Cross-ISA RF: ARM CM4 ↔ RISC-V RV32IMAC",
         maxUs: 12000,
         nodes: [
-          { id: 0, label: "Node 0 · nRF52840 (ARM)", x: -2.8, color: 0x2997ff },
-          { id: 1, label: "Node 1 · ESP32-C6 (RISC-V)", x: 2.8, color: 0xff9f0a },
+          { id: 0, name: "node0", mcu: "nrf52840 · CM4", x: -1.75, z: 0, color: 0x38bdf8 },
+          { id: 1, name: "node1", mcu: "esp32c6 · RV32", x: 1.75, z: 0, color: 0xf97316 },
         ],
-        links: [[0, 1]],
         packets: [
-          { startUs: 2400, endUs: 3200, from: 0, to: 1, color: 0x2997ff },
-          { startUs: 3392, endUs: 3744, from: 1, to: 0, color: 0xffd60a },
-          { startUs: 6000, endUs: 6800, from: 0, to: 1, color: 0x2997ff },
-          { startUs: 6992, endUs: 7344, from: 1, to: 0, color: 0xffd60a },
+          { startUs: 2400, endUs: 3200, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 3392, endUs: 3744, from: 1, to: 0, color: 0xfacc15 },
+          { startUs: 6000, endUs: 6800, from: 0, to: 1, color: 0x38bdf8 },
+          { startUs: 6992, endUs: 7344, from: 1, to: 0, color: 0xfacc15 },
         ],
         logs: [
           { tUs: 900, node: "node0", text: "ARM Cortex-M4 FRustOS booted" },
@@ -771,25 +775,55 @@ OVERFLOW_START
     const canvas = document.getElementById("stageCanvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050507);
+    scene.background = new THREE.Color(0x0b0c0e);
+    scene.fog = new THREE.Fog(0x0b0c0e, 10, 24);
 
-    const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 100);
-    camera.position.set(0, 4.4, 8.2);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.55;
+
+    const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 100);
+    camera.position.set(0, 3.6, 6.8);
 
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
-    controls.target.set(0, 0.4, 0);
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.06;
+    controls.target.set(0, 0.1, 0);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
-    dir.position.set(5, 8, 6);
-    scene.add(dir);
+    // VirtMCU studio lighting: warm key + cool rim + soft ambient fill.
+    scene.add(new THREE.AmbientLight(0xdbe4ff, 0.35));
+    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.1);
+    keyLight.position.set(4.5, 6.5, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.camera.left = -6;
+    keyLight.shadow.camera.right = 6;
+    keyLight.shadow.camera.top = 6;
+    keyLight.shadow.camera.bottom = -6;
+    scene.add(keyLight);
 
-    const grid = new THREE.GridHelper(16, 16, 0x27272a, 0x141416);
-    grid.position.y = -0.35;
-    scene.add(grid);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+    rimLight.position.set(-5, 3.2, -4);
+    scene.add(rimLight);
+
+    // Studio table plane.
+    const table = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 36),
+      new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.88, metalness: 0.08 })
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.002;
+    table.receiveShadow = true;
+    scene.add(table);
 
     const dynamicGroup = new THREE.Group();
     scene.add(dynamicGroup);
@@ -798,6 +832,7 @@ OVERFLOW_START
     let cursorUs = 0;
     let playing = true;
     let packetMeshes = [];
+    let nodeVisuals = new Map();
 
     const scrubber = document.getElementById("scrubber");
     const playBtn = document.getElementById("playBtn");
@@ -806,21 +841,203 @@ OVERFLOW_START
     const eventCount = document.getElementById("eventCount");
     const stageMeta = document.getElementById("stageMeta");
 
+    function seeded(id) {
+      let s = (id + 1) * 2654435761;
+      return () => {
+        s = (s ^ (s >>> 15)) * 2246822519;
+        s = (s ^ (s >>> 13)) * 3266489917;
+        s ^= s >>> 16;
+        return (s >>> 0) / 4294967296;
+      };
+    }
+
+    function makeTextTexture(text, { color, size, weight, w, h }) {
+      const lines = text.split("\n");
+      const scale = 4;
+      const c = document.createElement("canvas");
+      c.width = w * scale;
+      c.height = h * scale;
+      const ctx = c.getContext("2d");
+      ctx.scale(scale, scale);
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lh = size * 1.25;
+      const top = h / 2 - ((lines.length - 1) * lh) / 2;
+      lines.forEach((line, i) => {
+        const font = (px) => `${i === 0 ? weight : 500} ${px}px -apple-system, "SF Pro Text", sans-serif`;
+        const want = i === 0 ? size : size * 0.56;
+        ctx.font = font(want);
+        const fit = Math.min(want, (want * w * 0.86) / Math.max(1, ctx.measureText(line).width));
+        ctx.font = font(fit);
+        ctx.fillText(line, w / 2, top + i * lh * (i === 0 ? 1 : 0.85));
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function makeRoutingTexture(id) {
+      const W = 512;
+      const H = Math.round((W * BOARD_D) / BOARD_W);
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext("2d");
+      const rand = seeded(id);
+      ctx.strokeStyle = "rgba(42, 74, 58, 0.55)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 24; i++) {
+        const x0 = 24 + rand() * (W - 48);
+        const y0 = 24 + rand() * (H - 48);
+        const len = 36 + rand() * 88;
+        const dir = rand() > 0.5 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + len * 0.6, y0);
+        ctx.lineTo(x0 + len * 0.6 + 18 * dir, y0 + 18);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(196, 160, 88, 0.65)";
+        ctx.beginPath();
+        ctx.arc(x0, y0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
     function makeBoardMesh(node) {
       const group = new THREE.Group();
+
+      // Matte solder-mask PCB
       const pcb = new THREE.Mesh(
-        new THREE.BoxGeometry(2.1, 0.22, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.35, metalness: 0.45 })
+        new RoundedBoxGeometry(BOARD_W, BOARD_T, BOARD_D, 4, 0.022),
+        new THREE.MeshPhysicalMaterial({ color: 0x12161a, roughness: 0.58, clearcoat: 0.15, clearcoatRoughness: 0.6 })
       );
+      pcb.position.y = BOARD_T / 2;
+      pcb.castShadow = true;
+      pcb.receiveShadow = true;
       group.add(pcb);
-      const chip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.75, 0.18, 0.75),
-        new THREE.MeshStandardMaterial({ color: node.color, emissive: node.color, emissiveIntensity: 0.28, roughness: 0.3 })
+
+      // Copper routing overlay
+      const routingTex = makeRoutingTexture(node.id);
+      const routingPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(BOARD_W - 0.04, BOARD_D - 0.04),
+        new THREE.MeshPhysicalMaterial({ map: routingTex, transparent: true, roughness: 0.55, clearcoat: 0.15 })
       );
-      chip.position.y = 0.2;
-      group.add(chip);
-      group.position.set(node.x, 0, 0);
-      return group;
+      routingPlane.rotation.x = -Math.PI / 2;
+      routingPlane.position.y = BOARD_T + 0.0006;
+      group.add(routingPlane);
+
+      // Matte epoxy MCU QFN package + laser-marked label
+      const soc = new THREE.Mesh(
+        new RoundedBoxGeometry(0.52, 0.06, 0.52, 3, 0.012),
+        new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.86 })
+      );
+      soc.position.y = BOARD_T + 0.03;
+      soc.castShadow = true;
+      group.add(soc);
+
+      const marking = makeTextTexture(`${node.name}\n${node.mcu}`, { color: "#d4d4d8", size: 22, weight: 700, w: 180, h: 180 });
+      const socLabel = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.5, 0.5),
+        new THREE.MeshBasicMaterial({ map: marking, transparent: true, toneMapped: false })
+      );
+      socLabel.rotation.x = -Math.PI / 2;
+      socLabel.position.y = BOARD_T + 0.061;
+      group.add(socLabel);
+
+      // QFN silver leads around package perimeter
+      const leadMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 0.9, roughness: 0.25 });
+      const leadGeo = new THREE.BoxGeometry(0.022, 0.012, 0.045);
+      for (let i = -3; i <= 3; i++) {
+        for (const side of [-1, 1]) {
+          const l1 = new THREE.Mesh(leadGeo, leadMat);
+          l1.position.set(i * 0.065, BOARD_T + 0.006, side * 0.27);
+          group.add(l1);
+          const l2 = new THREE.Mesh(leadGeo, leadMat);
+          l2.rotation.y = Math.PI / 2;
+          l2.position.set(side * 0.27, BOARD_T + 0.006, i * 0.065);
+          group.add(l2);
+        }
+      }
+
+      // Metallic crystal oscillator
+      const xtal = new THREE.Mesh(
+        new RoundedBoxGeometry(0.2, 0.04, 0.08, 2, 0.015),
+        new THREE.MeshStandardMaterial({ color: 0xd4d6da, metalness: 1, roughness: 0.22 })
+      );
+      xtal.position.set(0.5, BOARD_T + 0.02, 0.12);
+      xtal.castShadow = true;
+      group.add(xtal);
+
+      // Seeded SMD passives
+      const rand = seeded(node.id + 17);
+      const passiveColors = [0xa87c54, 0x3b3f46, 0x7c5c3e];
+      for (let i = 0; i < 8; i++) {
+        const smd = new THREE.Mesh(
+          new THREE.BoxGeometry(0.06, 0.018, 0.032),
+          new THREE.MeshStandardMaterial({ color: passiveColors[i % passiveColors.length], roughness: 0.6 })
+        );
+        smd.position.set((rand() - 0.5) * 1.1, BOARD_T + 0.009, (rand() > 0.5 ? 1 : -1) * (0.34 + rand() * 0.14));
+        smd.rotation.y = rand() > 0.5 ? 0 : Math.PI / 2;
+        group.add(smd);
+      }
+
+      // Status LED
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: 0x1f3a2f,
+        emissive: 0x000000,
+        emissiveIntensity: 0,
+      });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.03), ledMat);
+      led.position.set(-BOARD_W / 2 + 0.16, BOARD_T + 0.012, BOARD_D / 2 - 0.16);
+      group.add(led);
+
+      // Side-edge pin header
+      const header = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.06, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.7 })
+      );
+      header.position.set(-BOARD_W / 2 + 0.09, BOARD_T + 0.03, -0.05);
+      header.castShadow = true;
+      group.add(header);
+
+      // Silkscreen front-edge label
+      const silkTex = makeTextTexture(node.mcu.toUpperCase(), { color: "#e4e4e7", size: 22, weight: 600, w: 320, h: 48 });
+      const silk = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.1, 0.14),
+        new THREE.MeshBasicMaterial({ map: silkTex, transparent: true, toneMapped: false })
+      );
+      silk.rotation.x = -Math.PI / 2;
+      silk.position.set(0.1, BOARD_T + 0.0015, BOARD_D / 2 - 0.1);
+      group.add(silk);
+
+      // Gold Inverted-F PCB antenna
+      const antPts = [];
+      for (let i = 0; i <= 6; i++) {
+        const ax = -0.14 + i * 0.045;
+        antPts.push(new THREE.Vector3(ax, 0, i % 2 ? -0.06 : 0.06));
+        antPts.push(new THREE.Vector3(ax + 0.0225, 0, i % 2 ? -0.06 : 0.06));
+      }
+      const antGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(antPts), 72, 0.006, 6, false);
+      const ant = new THREE.Mesh(antGeo, new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.3 }));
+      const antLocal = new THREE.Vector3(BOARD_W / 2 - 0.24, BOARD_T + 0.004, -BOARD_D / 2 + 0.22);
+      ant.position.copy(antLocal);
+      group.add(ant);
+
+      // RadioHalo ring around antenna
+      const haloMat = new THREE.MeshBasicMaterial({ color: node.color, transparent: true, opacity: 0.22, toneMapped: false });
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.194, 64), haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.set(antLocal.x, antLocal.y + 0.003, antLocal.z);
+      group.add(halo);
+
+      group.position.set(node.x, 0, node.z);
+      const antWorld = new THREE.Vector3(node.x + antLocal.x, antLocal.y + 0.04, node.z + antLocal.z);
+      return { group, antWorld, ledMat, haloMat, baseColor: node.color };
     }
 
     function loadScenario(key) {
@@ -833,26 +1050,34 @@ OVERFLOW_START
 
       while (dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
       packetMeshes = [];
+      nodeVisuals = new Map();
 
-      const byId = new Map();
       for (const n of sc.nodes) {
-        const m = makeBoardMesh(n);
-        dynamicGroup.add(m);
-        byId.set(n.id, new THREE.Vector3(n.x, 0.35, 0));
+        const vis = makeBoardMesh(n);
+        dynamicGroup.add(vis.group);
+        nodeVisuals.set(n.id, vis);
       }
-      for (const [a, b] of sc.links) {
-        const geo = new THREE.BufferGeometry().setFromPoints([byId.get(a), byId.get(b)]);
-        const mat = new THREE.LineBasicMaterial({ color: 0x2997ff, transparent: true, opacity: 0.55 });
-        dynamicGroup.add(new THREE.Line(geo, mat));
-      }
+
       for (const p of sc.packets) {
-        const sphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 16, 16),
-          new THREE.MeshBasicMaterial({ color: p.color })
+        const from = nodeVisuals.get(p.from).antWorld;
+        const to = nodeVisuals.get(p.to).antWorld;
+        const mid = new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5);
+        mid.y += 0.72;
+        const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
+        const arcGeo = new THREE.TubeGeometry(curve, 48, 0.011, 8, false);
+        const arcMat = new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.22, toneMapped: false });
+        const arc = new THREE.Mesh(arcGeo, arcMat);
+        arc.visible = false;
+        dynamicGroup.add(arc);
+
+        const pulse = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 16, 16),
+          new THREE.MeshBasicMaterial({ color: p.color, toneMapped: false })
         );
-        sphere.visible = false;
-        dynamicGroup.add(sphere);
-        packetMeshes.push({ mesh: sphere, pkt: p, from: byId.get(p.from), to: byId.get(p.to) });
+        pulse.visible = false;
+        dynamicGroup.add(pulse);
+
+        packetMeshes.push({ mesh: pulse, arc, curve, pkt: p });
       }
 
       consoleLog.innerHTML = sc.logs
@@ -866,16 +1091,28 @@ OVERFLOW_START
       scrubber.value = String(Math.round(cursorUs));
       vtimeLabel.textContent = `${(cursorUs / 1000).toFixed(2)} / ${(sc.maxUs / 1000).toFixed(2)} ms`;
 
+      const activeNodes = new Set();
       for (const item of packetMeshes) {
-        const { mesh, pkt, from, to } = item;
+        const { mesh, arc, curve, pkt } = item;
         if (cursorUs >= pkt.startUs && cursorUs <= pkt.endUs) {
           const alpha = (cursorUs - pkt.startUs) / Math.max(1, pkt.endUs - pkt.startUs);
           mesh.visible = true;
-          mesh.position.lerpVectors(from, to, alpha);
-          mesh.position.y += Math.sin(alpha * Math.PI) * 0.65;
+          arc.visible = true;
+          curve.getPoint(alpha, mesh.position);
+          activeNodes.add(pkt.from);
+          activeNodes.add(pkt.to);
         } else {
           mesh.visible = false;
+          arc.visible = false;
         }
+      }
+
+      for (const [id, vis] of nodeVisuals.entries()) {
+        const on = activeNodes.has(id);
+        vis.ledMat.color.setHex(on ? 0x34d399 : 0x1f3a2f);
+        vis.ledMat.emissive.setHex(on ? 0x34d399 : 0x000000);
+        vis.ledMat.emissiveIntensity = on ? 4 : 0;
+        vis.haloMat.opacity = on ? 0.65 : 0.2;
       }
 
       let active = 0;
