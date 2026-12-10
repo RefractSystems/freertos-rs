@@ -85,14 +85,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs on nRF52840 in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -115,14 +115,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs stack-guard fault check in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -145,14 +145,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run upstream C FreeRTOS stack-overflow comparison in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -175,14 +175,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs on ESP32-C6 in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -205,14 +205,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run 3-board nRF52840 packet-relay demo in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -237,14 +237,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU
-        uses: ./actions/virtmcu-ci
+        uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
