@@ -21,7 +21,7 @@ lto = true
 opt-level = "z"
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(freertos_rs_panic_handler)', 'cfg(kani)', 'cfg(verus)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(freertos_rs_panic_handler)', 'cfg(freertos_rs_cm33)', 'cfg(freertos_rs_cm0p)', 'cfg(kani)', 'cfg(verus)'] }
 unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
