@@ -493,7 +493,12 @@
       display: block;
       background: #050507;
     }
-    .scene-card .body { padding: 18px 20px 20px; }
+    .scene-card .body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
     .scene-card h3 {
       margin: 0 0 6px;
       font-size: 16px;
@@ -501,10 +506,20 @@
       letter-spacing: -0.02em;
     }
     .scene-card p {
-      margin: 0;
+      margin: 0 0 12px;
       font-size: 13.5px;
       line-height: 1.45;
       color: var(--fg-muted);
+      flex: 1;
+    }
+    .scene-card .sample-link {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--blue);
+    }
+    .scene-card:hover .sample-link {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     /* Footer */
@@ -652,40 +667,41 @@ OVERFLOW_START
           <h2>Verified on multi-vendor silicon.</h2>
           <p class="sub">Every push to <code>RefractSystems/frustos</code> runs bit-identical VirtMCU simulations across ARM Cortex-M and RISC-V.</p>
         </div>
+        <a class="link-cta" href="https://virtmcu.com/samples" target="_blank" rel="noopener">Explore Samples on VirtMCU ›</a>
       </div>
       <div class="gallery">
-        <div class="scene-card">
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/nrf52840_3node_line.webp" alt="3-Node nRF52840 Relay 3D Scene" loading="lazy" />
-          <div class="body"><h3>3-Node nRF52840 Relay</h3><p>C sender, FRustOS Rust relay, and C sink with Imm-ACK turnaround.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>3-Node nRF52840 Relay</h3><p>C sender, FRustOS Rust relay, and C sink with Imm-ACK turnaround.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/multivendor_nrf52840_esp32c6_freertos.webp" alt="nRF52840 and ESP32-C6 Cross-Arch Pair" loading="lazy" />
-          <div class="body"><h3>ARM CM4 ↔ RISC-V ESP32-C6</h3><p>Heterogeneous IEEE 802.15.4 wireless link across two ISAs.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>ARM CM4 ↔ RISC-V ESP32-C6</h3><p>Heterogeneous IEEE 802.15.4 wireless link across two ISAs.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/freertos_s32k344_esp32c6_can.webp" alt="S32K344 FlexCAN to ESP32-C6 TWAI" loading="lazy" />
-          <div class="body"><h3>S32K344 FlexCAN ↔ ESP32-C6</h3><p>Cross-vendor ISO 11898 CAN bus ping-pong under FRustOS.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>S32K344 FlexCAN ↔ ESP32-C6</h3><p>Cross-vendor ISO 11898 CAN bus ping-pong under FRustOS.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/freertos_s32k344_s32g274a_eth.webp" alt="S32K344 GMAC to S32G274A PFE Ethernet" loading="lazy" />
-          <div class="body"><h3>S32K344 ↔ S32G274A Ethernet</h3><p>Automotive MCU-to-gateway Ethernet frame exchange.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>S32K344 ↔ S32G274A Ethernet</h3><p>Automotive MCU-to-gateway Ethernet frame exchange.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/freertos_s32k344_s32g274a_can.webp" alt="S32K344 to S32G274A FlexCAN" loading="lazy" />
-          <div class="body"><h3>S32K344 ↔ S32G274A FlexCAN</h3><p>Rust Cortex-M7 and C Cortex-M7 automotive CAN benchmark.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>S32K344 ↔ S32G274A FlexCAN</h3><p>Rust Cortex-M7 and C Cortex-M7 automotive CAN benchmark.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/freertos_s32k344_s32g274a_uart.webp" alt="S32K344 LPUART1 to S32G274A LINFLEXD1" loading="lazy" />
-          <div class="body"><h3>S32K344 ↔ S32G274A UART</h3><p>Cross-chip LPUART and LINFLEXD serial ping-pong.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>S32K344 ↔ S32G274A UART</h3><p>Cross-chip LPUART and LINFLEXD serial ping-pong.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/efr32mg21_wstk_lcd.webp" alt="EFR32MG21 Sharp Memory LCD" loading="lazy" />
-          <div class="body"><h3>EFR32MG21 + Sharp LCD</h3><p>Cortex-M33 synchronous SPI rendering to LS013B7DH03.</p></div>
-        </div>
-        <div class="scene-card">
+          <div class="body"><h3>EFR32MG21 + Sharp LCD</h3><p>Cortex-M33 synchronous SPI rendering to LS013B7DH03.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
+        <a class="scene-card" href="https://virtmcu.com/samples" target="_blank" rel="noopener">
           <img src="images/gd32w515_eval_lcd.webp" alt="GD32W515-EVAL ST7735S LCD" loading="lazy" />
-          <div class="body"><h3>GD32W515 + ST7735S LCD</h3><p>Cortex-M33 SPI RGB framebuffer demo under FRustOS.</p></div>
-        </div>
+          <div class="body"><h3>GD32W515 + ST7735S LCD</h3><p>Cortex-M33 SPI RGB framebuffer demo under FRustOS.</p><span class="sample-link">View sample on VirtMCU ›</span></div>
+        </a>
       </div>
     </section>
 
