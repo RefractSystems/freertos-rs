@@ -165,6 +165,26 @@
       transition: background .2s var(--ease), transform .2s var(--ease);
     }
     .pill-btn:hover { background: var(--blue-fill-hover); transform: scale(1.015); }
+    .pill-btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 24px;
+      border-radius: 980px;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--fg);
+      border: 1px solid var(--hairline-strong);
+      cursor: pointer;
+      transition: background .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
+    }
+    .pill-btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: scale(1.015);
+    }
     .link-cta {
       display: inline-flex;
       align-items: center;
@@ -561,8 +581,8 @@
       </p>
       <div class="hero-actions">
         <a class="pill-btn" href="#replay">Watch 3D Replay</a>
-        <a class="link-cta" href="https://virtmcu.com/session#ci-sessions" target="_blank" rel="noopener">Live CI Sessions ›</a>
-        <a class="link-cta" href="https://github.com/RefractSystems/frustos" target="_blank" rel="noopener">RefractSystems/frustos ›</a>
+        <a class="pill-btn-secondary" href="https://github.com/RefractSystems/frustos/actions/runs/48663699360" target="_blank" rel="noopener">Latest CI Summary</a>
+        <a class="pill-btn-secondary" href="https://github.com/RefractSystems/frustos" target="_blank" rel="noopener">Source Code</a>
       </div>
 
       <div class="bento-specs">
