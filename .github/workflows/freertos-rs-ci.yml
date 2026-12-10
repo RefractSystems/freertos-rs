@@ -75,6 +75,8 @@ jobs:
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download demo ELFs
@@ -88,7 +90,8 @@ jobs:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
-      - name: Run freertos-rs on nRF52840 in VirtMCU
+      - id: sim
+        name: Run freertos-rs on nRF52840 in VirtMCU
         uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
@@ -102,6 +105,8 @@ jobs:
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download demo ELFs
@@ -115,7 +120,8 @@ jobs:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
-      - name: Run freertos-rs stack-guard fault check in VirtMCU
+      - id: sim
+        name: Run freertos-rs stack-guard fault check in VirtMCU
         uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
@@ -129,6 +135,8 @@ jobs:
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download demo ELFs
@@ -142,7 +150,8 @@ jobs:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
-      - name: Run freertos-rs on ESP32-C6 in VirtMCU
+      - id: sim
+        name: Run freertos-rs on ESP32-C6 in VirtMCU
         uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
@@ -156,6 +165,8 @@ jobs:
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download demo ELFs
@@ -169,7 +180,8 @@ jobs:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
-      - name: Run 3-board nRF52840 packet-relay demo in VirtMCU
+      - id: sim
+        name: Run 3-board nRF52840 packet-relay demo in VirtMCU
         uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
@@ -185,6 +197,8 @@ jobs:
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download demo ELFs
@@ -198,7 +212,8 @@ jobs:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
-      - name: Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU
+      - id: sim
+        name: Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU
         uses: RefractSystems/virtmcu-ci@main # v1
         with:
           api: ${{ vars.VIRTMCU_API }}
@@ -207,3 +222,24 @@ jobs:
           firmware: |
             0: build/sender_mv_rs.elf
             1: build/node_rx_mv_rs.elf
+
+  summary:
+    needs: [rust-unit-and-cross-compile, kani-fast-pr, virtmcu-nrf52840-parity, virtmcu-nrf52840-stack-guard, virtmcu-esp32c6-parity, virtmcu-nrf52840-3node-relay, virtmcu-cross-arch-pair]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write consolidated CI summary
+        run: |
+          {
+            echo "## freertos-rs CI Summary"
+            echo ""
+            echo "| Job | Result | VirtMCU Replay |"
+            echo "| --- | --- | --- |"
+            echo "| rust-unit-and-cross-compile | ${{ needs.rust-unit-and-cross-compile.result }} | — |"
+            echo "| kani-fast-pr | ${{ needs.kani-fast-pr.result }} | — |"
+            echo "| virtmcu-nrf52840-parity | ${{ needs.virtmcu-nrf52840-parity.result }} | ${{ needs.virtmcu-nrf52840-parity.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-parity.outputs.replay-url) || '—' }} |"
+            echo "| virtmcu-nrf52840-stack-guard | ${{ needs.virtmcu-nrf52840-stack-guard.result }} | ${{ needs.virtmcu-nrf52840-stack-guard.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-stack-guard.outputs.replay-url) || '—' }} |"
+            echo "| virtmcu-esp32c6-parity | ${{ needs.virtmcu-esp32c6-parity.result }} | ${{ needs.virtmcu-esp32c6-parity.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-esp32c6-parity.outputs.replay-url) || '—' }} |"
+            echo "| virtmcu-nrf52840-3node-relay | ${{ needs.virtmcu-nrf52840-3node-relay.result }} | ${{ needs.virtmcu-nrf52840-3node-relay.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-3node-relay.outputs.replay-url) || '—' }} |"
+            echo "| virtmcu-cross-arch-pair | ${{ needs.virtmcu-cross-arch-pair.result }} | ${{ needs.virtmcu-cross-arch-pair.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-cross-arch-pair.outputs.replay-url) || '—' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
