@@ -542,6 +542,86 @@
       text-underline-offset: 3px;
     }
 
+    /* Architecture & Migration Bento */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 760px) { .pillars-grid { grid-template-columns: 1fr; } }
+    .pillar-card {
+      background: var(--card);
+      border: 1px solid var(--hairline);
+      border-radius: 24px;
+      padding: 28px;
+    }
+    .pillar-kicker {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 10px;
+    }
+    .pillar-card h3 {
+      margin: 0 0 8px;
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+    .pillar-card p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--fg-muted);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .steps-grid { grid-template-columns: 1fr; } }
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--hairline);
+      border-radius: 24px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(41, 151, 255, 0.14);
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .step-card h3 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .step-card p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--fg-muted);
+      flex: 1;
+    }
+    .step-card pre.term {
+      font-size: 11.5px;
+      padding: 14px 16px;
+    }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--hairline);
@@ -565,6 +645,8 @@
       <div class="nav-links">
         <a href="#replay">3D Replay</a>
         <a href="#safety">C vs Rust</a>
+        <a href="#why">Architecture</a>
+        <a href="#migrate">Migrate</a>
         <a href="#scenes">Hardware</a>
         <a class="nav-cta" href="https://github.com/RefractSystems/frustos" target="_blank" rel="noopener">GitHub</a>
       </div>
@@ -677,6 +759,74 @@ OVERFLOW_START
           <pre class="term">STATIC_OK
 OVERFLOW_START
 <span style="color:var(--green);font-weight:600;">STACK_OVERFLOW_CAUGHT  &lt;-- trapped pre-switch</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="why">
+      <div class="section-head">
+        <div>
+          <h2>Built to eliminate FreeRTOS's sharpest edges.</h2>
+          <p class="sub">Memory safety, handle soundness, and formal verification without giving up deterministic real-time scheduling.</p>
+        </div>
+      </div>
+      <div class="pillars-grid">
+        <div class="pillar-card">
+          <div class="pillar-kicker">Kernel Core</div>
+          <h3>Zero <code>unsafe</code> in scheduling &amp; sync.</h3>
+          <p>The scheduler, queues, semaphores, timers, and event groups compile under <code>#![forbid(unsafe_code)]</code>. <code>unsafe</code> is isolated solely to the minimal arch context-switch and C-ABI FFI boundary.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-kicker">Handles &amp; Lists</div>
+          <h3>Generational handles &amp; index lists.</h3>
+          <p>Fixed-arena intrusive indices replace raw linked-list pointers. Every <code>TaskHandle_t</code> carries a <code>(slot, gen)</code> tag so deleted or reused task slots fail loudly instead of corrupting another task's TCB.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-kicker">API Soundness</div>
+          <h3>Compile-time ISR vs. Task separation.</h3>
+          <p>Native <code>#![no_std]</code> Rust callers get type-checked <code>queue_send_from_isr</code> vs. <code>queue_send_blocking</code> APIs, while unmodified C firmware continues using standard <code>FreeRTOS.h</code> and <code>task.h</code>.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-kicker">Formal Proofs</div>
+          <h3>Kani, Verus, MIRI, and VirtMCU CI.</h3>
+          <p>FFI, handle, ring-buffer, and heap invariants are checked with Kani and Verus on every PR alongside bit-identical multi-node ARM Cortex-M and RISC-V runs in VirtMCU.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="migrate">
+      <div class="section-head">
+        <div>
+          <h2>Migrate from C to Rust. Start with the RTOS.</h2>
+          <p class="sub">Adopt Rust incrementally without a big-bang firmware rewrite — swap the kernel first, keep your C drivers, and port tasks one by one.</p>
+        </div>
+        <a class="link-cta" href="https://github.com/RefractSystems/frustos#drop-in-c-abi-quickstart-swap-libfreertosa--libfreertos_rsa" target="_blank" rel="noopener">Read Quickstart ›</a>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>Swap <code>libfreertos.a</code> → <code>libfreertos_rs.a</code></h3>
+          <p>Keep your existing <code>main.c</code>, vendor HALs, and FreeRTOS headers untouched. Link <code>libfreertos_rs.a</code> to immediately gain generational handle checks and pre-switch stack guards.</p>
+          <pre class="term">cargo build --release \
+  --target thumbv7em-none-eabihf
+clang ... main.c \
+  libfreertos_rs.a -o app.elf</pre>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Write new tasks in <code>#![no_std]</code> Rust</h3>
+          <p>Link <code>libfreertos_rs.rlib</code> alongside C objects. New Rust tasks use <code>with_kernel</code> and <code>GenHandle</code> while sharing queues, semaphores, and ticks with legacy C tasks.</p>
+          <pre class="term">with_kernel(|k| {
+  k.queue_send_blocking(q, msg)
+});</pre>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Retire C modules one task at a time</h3>
+          <p>Port remaining tasks and peripheral drivers at your own pace while keeping every milestone verified deterministically in VirtMCU across Cortex-M0+, M4, M33, and RV32.</p>
+          <pre class="term">C app + C RTOS
+  → C app + FRustOS
+  → Rust &amp; C tasks + FRustOS</pre>
         </div>
       </div>
     </section>
