@@ -8,6 +8,7 @@ mkdir -p "${OUT_DIR}"
 REQUIRED_ELFS=(
   "freertos_rs_nrf52840.elf"
   "freertos_rs_stack_guard.elf"
+  "freertos_c_stack_guard.elf"
   "freertos_rs_esp32c6.elf"
   "sender.elf"
   "relay_rs.elf"
@@ -20,6 +21,7 @@ if [ -f "MODULE.bazel" ] && [ -x "./docker/bazel_build_with_remote_cache.sh" ]; 
   ./docker/bazel_build_with_remote_cache.sh build \
     //examples/freertos-rs:freertos_rs_nrf52840_elf \
     //examples/freertos-rs:freertos_rs_stack_guard_elf \
+    //examples/freertos-rs:freertos_c_stack_guard_elf \
     //examples/freertos-rs:freertos_rs_esp32c6_elf \
     //tests/fixtures/guest_apps/freertos_nrf52840_3node_relay:sender_elf \
     //tests/fixtures/guest_apps/freertos_nrf52840_3node_relay:relay_rs_elf \

@@ -85,14 +85,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs on nRF52840 in VirtMCU
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -115,14 +115,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs stack-guard fault check in VirtMCU
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -130,7 +130,7 @@ jobs:
           firmware: |
             0: build/freertos_rs_stack_guard.elf
 
-  virtmcu-esp32c6-parity:
+  virtmcu-nrf52840-c-stack-guard:
     needs: [rust-unit-and-cross-compile, virtmcu-nrf52840-stack-guard]
     if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
     runs-on: ubuntu-latest
@@ -145,14 +145,44 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
+        with:
+          registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
+          token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
+          resource: ${{ vars.VIRTMCU_RESOURCE }}
+      - id: sim
+        name: Run upstream C FreeRTOS stack-overflow comparison in VirtMCU
+        uses: ./actions/virtmcu-ci
+        with:
+          api: ${{ vars.VIRTMCU_API }}
+          access-token: ${{ steps.virtmcu.outputs.access-token }}
+          scenario: virtmcu-scenario-c-stack-guard.usda
+          firmware: |
+            0: build/freertos_c_stack_guard.elf
+
+  virtmcu-esp32c6-parity:
+    needs: [rust-unit-and-cross-compile, virtmcu-nrf52840-c-stack-guard]
+    if: ${{ always() && needs.rust-unit-and-cross-compile.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      replay-url: ${{ steps.sim.outputs.replay-url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Download demo ELFs
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: freertos-rs-demos
+          path: build
+      - id: virtmcu
+        uses: ./actions/virtmcu-ci
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run freertos-rs on ESP32-C6 in VirtMCU
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -175,14 +205,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run 3-board nRF52840 packet-relay demo in VirtMCU
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -207,14 +237,14 @@ jobs:
           name: freertos-rs-demos
           path: build
       - id: virtmcu
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           registration-id: ${{ vars.VIRTMCU_REGISTRATION_ID }}
           token-endpoint: ${{ vars.VIRTMCU_TOKEN_ENDPOINT }}
           resource: ${{ vars.VIRTMCU_RESOURCE }}
       - id: sim
         name: Run cross-arch nRF52840 + ESP32-C6 packet demo in VirtMCU
-        uses: RefractSystems/virtmcu-ci@main # v1
+        uses: ./actions/virtmcu-ci
         with:
           api: ${{ vars.VIRTMCU_API }}
           access-token: ${{ steps.virtmcu.outputs.access-token }}
@@ -224,7 +254,7 @@ jobs:
             1: build/node_rx_mv_rs.elf
 
   summary:
-    needs: [rust-unit-and-cross-compile, kani-fast-pr, virtmcu-nrf52840-parity, virtmcu-nrf52840-stack-guard, virtmcu-esp32c6-parity, virtmcu-nrf52840-3node-relay, virtmcu-cross-arch-pair]
+    needs: [rust-unit-and-cross-compile, kani-fast-pr, virtmcu-nrf52840-parity, virtmcu-nrf52840-stack-guard, virtmcu-nrf52840-c-stack-guard, virtmcu-esp32c6-parity, virtmcu-nrf52840-3node-relay, virtmcu-cross-arch-pair]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -239,6 +269,7 @@ jobs:
             echo "| kani-fast-pr | ${{ needs.kani-fast-pr.result }} | — |"
             echo "| virtmcu-nrf52840-parity | ${{ needs.virtmcu-nrf52840-parity.result }} | ${{ needs.virtmcu-nrf52840-parity.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-parity.outputs.replay-url) || '—' }} |"
             echo "| virtmcu-nrf52840-stack-guard | ${{ needs.virtmcu-nrf52840-stack-guard.result }} | ${{ needs.virtmcu-nrf52840-stack-guard.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-stack-guard.outputs.replay-url) || '—' }} |"
+            echo "| virtmcu-nrf52840-c-stack-guard | ${{ needs.virtmcu-nrf52840-c-stack-guard.result }} | ${{ needs.virtmcu-nrf52840-c-stack-guard.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-c-stack-guard.outputs.replay-url) || '—' }} |"
             echo "| virtmcu-esp32c6-parity | ${{ needs.virtmcu-esp32c6-parity.result }} | ${{ needs.virtmcu-esp32c6-parity.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-esp32c6-parity.outputs.replay-url) || '—' }} |"
             echo "| virtmcu-nrf52840-3node-relay | ${{ needs.virtmcu-nrf52840-3node-relay.result }} | ${{ needs.virtmcu-nrf52840-3node-relay.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-nrf52840-3node-relay.outputs.replay-url) || '—' }} |"
             echo "| virtmcu-cross-arch-pair | ${{ needs.virtmcu-cross-arch-pair.result }} | ${{ needs.virtmcu-cross-arch-pair.outputs.replay-url != '' && format('[Open in VirtMCU]({0})', needs.virtmcu-cross-arch-pair.outputs.replay-url) || '—' }} |"
