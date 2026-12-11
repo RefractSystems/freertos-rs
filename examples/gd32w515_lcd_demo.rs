@@ -222,23 +222,34 @@ extern "C" fn task_b(_arg: *mut c_void) {
         unsafe { vTaskDelay(2) };
     }
 
+    let mut led_on = false;
     loop {
+        led_on = !led_on;
+        if led_on {
+            mmio_write(GPIOB_BOP, PIN_LED);
+        } else {
+            mmio_write(GPIOB_BC, PIN_LED);
+        }
         // SAFETY: Delay called from running FreeRTOS task.
-        unsafe { vTaskDelay(100) };
+        unsafe { vTaskDelay(250) };
     }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> i32 {
-    /* Enable GPIOA/GPIOB and SPI0/USART0 clocks in RCU. */
-    mmio_write(RCU_AHB1EN, 0x03);
-    mmio_write(RCU_APB2EN, 0x0000_5000);
+    /* Enable GPIOA/GPIOB and keep SRAM0..3 clocks enabled in RCU_AHB1EN. */
+    let ahb1en = mmio_read(RCU_AHB1EN);
+    mmio_write(RCU_AHB1EN, ahb1en | 0x000F_0003);
+    let apb2en = mmio_read(RCU_APB2EN);
+    mmio_write(RCU_APB2EN, apb2en | 0x0000_5000);
 
     mmio_write(USART0_CTL0, 0x09); /* UEN | TEN */
 
-    /* Configure PA4/PA5/PA7 and PB0/PB1 as outputs; deassert RES/NSS, enable BLK. */
-    mmio_write(GPIOA_CTL, (1 << 8) | (1 << 10) | (1 << 14));
-    mmio_write(GPIOB_CTL, (1 << 0) | (1 << 2));
+    /* Configure PA4/PA5/PA7 and PB0/PB1 as outputs via RMW (preserving SWD PA13/PA14); deassert RES/NSS, enable BLK. */
+    let gpioa_ctl = mmio_read(GPIOA_CTL) & !((0b11 << 8) | (0b11 << 10) | (0b11 << 14));
+    mmio_write(GPIOA_CTL, gpioa_ctl | (1 << 8) | (1 << 10) | (1 << 14));
+    let gpiob_ctl = mmio_read(GPIOB_CTL) & !((0b11 << 0) | (0b11 << 2));
+    mmio_write(GPIOB_CTL, gpiob_ctl | (1 << 0) | (1 << 2));
     mmio_write(GPIOB_BOP, PIN_RES);
     mmio_write(GPIOA_BOP, PIN_NSS | PIN_BLK);
 
