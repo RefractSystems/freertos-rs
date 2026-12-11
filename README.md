@@ -91,17 +91,35 @@ clang --target=arm-none-eabi -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=f
 
 **2. Flash to the board (SWD)**
 
+On macOS, install the bare-metal linker and flasher first (`Apple clang` lacks `lld`/`llvm-objcopy`):
+
 ```bash
-# Using probe-rs (CMSIS-DAP / ST-Link / J-Link)
-probe-rs download --chip GD32W515PIQ6 freertos_rs_gd32w515_lcd_rust.elf
-probe-rs reset --chip GD32W515PIQ6
+brew install llvm lld probe-rs-tools
+export PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH"
+```
+
+`probe-rs` does not ship `GD32W515` built-in; generate `GD32W51x_Series.yaml` from GigaDevice's CMSIS-Pack (`GigaDevice.GD32W51x_DFP`) using `target-gen`:
+
+```bash
+cargo install target-gen
+curl -fSL -o GD32W51x.pack "https://gd32mcu.com/data/documents/pack/GigaDevice.GD32W51x_DFP.1.0.3.pack"
+target-gen pack GD32W51x.pack gd32w51x_targets/
+
+# Using probe-rs (CMSIS-DAP / GD-Link / J-Link / ST-Link)
+probe-rs download --chip-description-path gd32w51x_targets/GD32W51x_Series.yaml \
+  --chip GD32W515PIQ6 --verify freertos_rs_gd32w515_lcd_rust.elf
+probe-rs reset --chip-description-path gd32w51x_targets/GD32W51x_Series.yaml \
+  --chip GD32W515PIQ6
 
 # Or using OpenOCD
 openocd -f interface/cmsis-dap.cfg -f target/gd32w515.cfg \
   -c "program freertos_rs_gd32w515_lcd_rust.elf verify reset exit"
 ```
 
-> **VirtMCU vs. physical silicon:** [`examples/gd32w515_lcd_demo.rs`](examples/gd32w515_lcd_demo.rs) and [`tests/gd32w515_rs_guest.c`](tests/gd32w515_rs_guest.c) target the VirtMCU QEMU model, which models `RCU`, `GPIOA/B`, `SPI0`, and `USART0` at a fixed 25 MHz clock without requiring PLL/flash wait-states, GPIO alternate-function (`AFSEL`) muxing, `USART0_BAUD` programming, or millisecond `ST7735S` hardware reset/sleep-out delays. Before flashing to physical silicon, add those board-specific clock, pinmux, baud-rate, and `vTaskDelay` power-up timings for your PCB revision.
+> **VirtMCU vs. physical silicon:** [`examples/gd32w515_lcd_demo.rs`](examples/gd32w515_lcd_demo.rs) and [`tests/gd32w515_rs_guest.c`](tests/gd32w515_rs_guest.c) target the VirtMCU QEMU model, which models `RCU`, `GPIOA/B`, `SPI0`, and `USART0` at a fixed 25 MHz clock with Flash at `0x00000000` and without requiring PLL/flash wait-states, GPIO alternate-function (`AFSEL`) muxing, `USART0_BAUD` programming, or millisecond `ST7735S` hardware reset/sleep-out delays. On physical `GD32W515` silicon:
+> - Link with `FLASH ORIGIN = 0x08000000` (instead of `0x00000000` in [`tests/gd32w515.ld`](tests/gd32w515.ld)).
+> - Use read-modify-write on `RCU_AHB1EN` (to keep `SRAM0EN..SRAM3EN` bits `16..19` enabled) and `GPIOA_CTL` (to keep `PA13`/`PA14` in `SWD` mode; if locked out, recover with `--connect-under-reset`).
+> - See [`examples/gd32w515_xd_st7735s_demo.rs`](examples/gd32w515_xd_st7735s_demo.rs) for physical `GD-xD-W515-EVAL` `SPI0` `AF5` pinmux and `ST7735S` init timings (`BLK`/`RES` pins vary by board revision).
 
 ### EFR32xG21 / EFR32MG21 WSTK + Sharp LS013B7DH03 Memory LCD Demo
 
@@ -116,15 +134,31 @@ bazel build //examples/freertos-rs:freertos_rs_efr32mg21_lcd_elf
 bazel test //tests/native_integration/tests/transport:freertos_rs_efr32mg21_lcd --test_output=errors
 ```
 
-**2. Flash to the WSTK (`BRD4001A` J-Link / Simplicity Commander)**
+**2. Build & Flash to the WSTK (`BRD4001A` + `BRD4180A` J-Link / Simplicity Commander)**
+
+For physical WSTK hardware, use [`examples/efr32mg21_wstk_hw_demo.rs`](examples/efr32mg21_wstk_hw_demo.rs) (which adds `GPIO_USART0_ROUTE*` pin routing to `PC02`/`PC00`, `USART0_CLKDIV = 0x1000`, `PD04` `DISP_ENABLE`, and software VCOM inversion):
 
 ```bash
-# Convert ELF to binary/hex if needed, or flash ELF directly with Simplicity Commander:
-commander flash bazel-bin/examples/freertos-rs/freertos_rs_efr32mg21_lcd.elf --device EFR32MG21A020F1024IM32
+# Standalone build (with freertos_rs rlib built for thumbv8m.main-none-eabihf)
+RUSTFLAGS="--cfg freertos_rs_cm33 --cfg freertos_rs_panic_handler" \
+  cargo build --release --target thumbv8m.main-none-eabihf
 
-# Or using probe-rs over the onboard J-Link:
-probe-rs download --chip EFR32MG21A020F1024IM32 bazel-bin/examples/freertos-rs/freertos_rs_efr32mg21_lcd.elf
-probe-rs reset --chip EFR32MG21A020F1024IM32
+rustc --edition 2024 --crate-type staticlib --target thumbv8m.main-none-eabihf \
+  -C panic=abort -C opt-level=z \
+  --extern freertos_rs=target/thumbv8m.main-none-eabihf/release/libfreertos_rs.rlib \
+  examples/efr32mg21_wstk_hw_demo.rs -o libefr32mg21_wstk_hw_demo.a
+
+clang --target=arm-none-eabi -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 \
+  -Os -nostdlib -fuse-ld=lld -Ttests/efr32mg21.ld \
+  -Wl,--gc-sections -Wl,--undefined=VECTORS -Wl,--entry=Reset_Handler \
+  libefr32mg21_wstk_hw_demo.a -o freertos_rs_efr32mg21_wstk_hw.elf
+
+# Flash with probe-rs over the onboard J-Link (note: omit the IM32 suffix):
+probe-rs download --chip EFR32MG21A020F1024 --verify freertos_rs_efr32mg21_wstk_hw.elf
+probe-rs reset --chip EFR32MG21A020F1024
+
+# Or flash the Bazel ELF directly with Simplicity Commander:
+commander flash bazel-bin/examples/freertos-rs/freertos_rs_efr32mg21_lcd.elf --device EFR32MG21A020F1024IM32
 ```
 
 > **VirtMCU vs. physical silicon:** On physical WSTK silicon, also configure `GPIO.USARTROUTE[0]` pin routing (`MOSI`/`CLK` to the expansion header), `USART0.CLKDIV` for <= 1.1 MHz `LS013B7DH03` SCLK, `USART1` baud rate (`VCOM` UART), and `GPIO.PC03`/`PD04`/`PA00` slew/drive modes matching your radio board (`BRD4180A`/`BRD4181A`).

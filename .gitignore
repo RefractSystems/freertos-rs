@@ -1,0 +1,6 @@
+target/
+Cargo.lock
+*.elf
+*.bin
+*.a
+*.pack
