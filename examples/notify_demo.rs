@@ -6,11 +6,11 @@ use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     ulTaskGenericNotifyTake, vTaskDelete, vTaskStartScheduler, with_kernel, xTaskCreate,
     xTaskGenericNotify, xTaskNotifyWait,
 };
-use freertos_rs::types::{TaskHandle, PD_TRUE, PORT_MAX_DELAY};
+use frustos::types::{TaskHandle, PD_TRUE, PORT_MAX_DELAY};
 
 unsafe extern "C" {
     fn board_init();

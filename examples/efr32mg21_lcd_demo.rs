@@ -11,12 +11,12 @@ use core::ffi::c_void;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     queue_receive_blocking, queue_send_blocking, vTaskDelay, vTaskEnterCritical, vTaskExitCritical,
     vTaskStartScheduler, with_kernel, xTaskCreate,
 };
-use freertos_rs::kernel::GenHandle;
-use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
+use frustos::kernel::GenHandle;
+use frustos::types::{UBaseType, PORT_MAX_DELAY};
 
 /* EFR32MG21 peripheral bases (SVD-derived). */
 const CMU_BASE: u32 = 0x5000_8000;

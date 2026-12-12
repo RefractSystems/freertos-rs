@@ -1,4 +1,4 @@
-//! Critical-section guarded lock with RAII release for `freertos-rs`.
+//! Critical-section guarded lock with RAII release for `frustos`.
 //!
 //! Avoids `static mut` by encapsulating `UnsafeCell<T>` behind an atomic
 //! lock with an RAII `Drop` guard.

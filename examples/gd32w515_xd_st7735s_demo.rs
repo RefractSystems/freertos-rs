@@ -14,8 +14,8 @@
 use core::ffi::c_void;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 
-use freertos_rs::ffi::{vTaskDelay, vTaskStartScheduler, xTaskCreate};
-use freertos_rs::types::UBaseType;
+use frustos::ffi::{vTaskDelay, vTaskStartScheduler, xTaskCreate};
+use frustos::types::UBaseType;
 
 /* GD32W515 peripheral bases (SVD-derived). */
 const RCU_BASE: u32 = 0x4002_3800;
@@ -226,8 +226,8 @@ extern "C" fn lcd_task(_arg: *mut c_void) {
 
     /* "VirtMCU" at scale 3: 7 chars * 6 * 3 = 126 px -> x = 17 */
     draw_text(17, 16, b"VirtMCU", 3, cyan, bg);
-    /* "freertos-rs" at scale 2: 11 chars * 6 * 2 = 132 px -> x = 14 */
-    draw_text(14, 48, b"freertos-rs", 2, white, bg);
+    /* "frustos" at scale 2: 11 chars * 6 * 2 = 132 px -> x = 14 */
+    draw_text(14, 48, b"frustos", 2, white, bg);
 
     let mut pulse = false;
     loop {

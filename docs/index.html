@@ -801,22 +801,22 @@ OVERFLOW_START
           <h2>Migrate from C to Rust. Start with the RTOS.</h2>
           <p class="sub">Adopt Rust incrementally without a big-bang firmware rewrite — swap the kernel first, keep your C drivers, and port tasks one by one.</p>
         </div>
-        <a class="link-cta" href="https://github.com/RefractSystems/frustos#drop-in-c-abi-quickstart-swap-libfreertosa--libfreertos_rsa" target="_blank" rel="noopener">Read Quickstart ›</a>
+        <a class="link-cta" href="https://github.com/RefractSystems/frustos#drop-in-c-abi-quickstart-swap-libfreertosa--libfrustosa" target="_blank" rel="noopener">Read Quickstart ›</a>
       </div>
       <div class="steps-grid">
         <div class="step-card">
           <div class="step-num">1</div>
-          <h3>Swap <code>libfreertos.a</code> → <code>libfreertos_rs.a</code></h3>
-          <p>Keep your existing <code>main.c</code>, vendor HALs, and FreeRTOS headers untouched. Link <code>libfreertos_rs.a</code> to immediately gain generational handle checks and pre-switch stack guards.</p>
+          <h3>Swap <code>libfreertos.a</code> → <code>libfrustos.a</code></h3>
+          <p>Keep your existing <code>main.c</code>, vendor HALs, and FreeRTOS headers untouched. Link <code>libfrustos.a</code> to immediately gain generational handle checks and pre-switch stack guards.</p>
           <pre class="term">cargo build --release \
   --target thumbv7em-none-eabihf
 clang ... main.c \
-  libfreertos_rs.a -o app.elf</pre>
+  libfrustos.a -o app.elf</pre>
         </div>
         <div class="step-card">
           <div class="step-num">2</div>
           <h3>Write new tasks in <code>#![no_std]</code> Rust</h3>
-          <p>Link <code>libfreertos_rs.rlib</code> alongside C objects. New Rust tasks use <code>with_kernel</code> and <code>GenHandle</code> while sharing queues, semaphores, and ticks with legacy C tasks.</p>
+          <p>Link <code>libfrustos.rlib</code> alongside C objects. New Rust tasks use <code>with_kernel</code> and <code>GenHandle</code> while sharing queues, semaphores, and ticks with legacy C tasks.</p>
           <pre class="term">with_kernel(|k| {
   k.queue_send_blocking(q, msg)
 });</pre>

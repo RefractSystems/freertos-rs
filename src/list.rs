@@ -1,4 +1,4 @@
-//! Array-indexed intrusive doubly-linked lists for `freertos-rs`.
+//! Array-indexed intrusive doubly-linked lists for `frustos`.
 //!
 //! Replaces `FreeRTOS` raw-pointer `List_t` / `ListItem_t` / `pvOwner` structures
 //! with `#![forbid(unsafe_code)]` arena indices, eliminating aliasing UB.

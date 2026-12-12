@@ -1,4 +1,4 @@
-//! Selective Verus deductive invariant proofs for `freertos-rs` (unbounded
+//! Selective Verus deductive invariant proofs for `frustos` (unbounded
 //! handle encoding, heap conservation/non-overlap, and ring-buffer invariants).
 //!
 //! Run with: `verus verus/kernel_invariants.rs`

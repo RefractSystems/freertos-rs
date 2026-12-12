@@ -1,4 +1,4 @@
-//! Safe `#![forbid(unsafe_code)]` software timer arena for `freertos-rs`.
+//! Safe `#![forbid(unsafe_code)]` software timer arena for `frustos`.
 
 #![forbid(unsafe_code)]
 

@@ -5,12 +5,12 @@
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     queue_receive_blocking, queue_send_blocking, vTaskDelay, vTaskStartScheduler, with_kernel,
     xTaskCreate,
 };
-use freertos_rs::kernel::GenHandle;
-use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
+use frustos::kernel::GenHandle;
+use frustos::types::{UBaseType, PORT_MAX_DELAY};
 
 unsafe extern "C" {
     fn board_init();

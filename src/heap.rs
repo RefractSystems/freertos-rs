@@ -1,4 +1,4 @@
-//! `#![forbid(unsafe_code)]` 8-byte-aligned static heap allocator for `freertos-rs`.
+//! `#![forbid(unsafe_code)]` 8-byte-aligned static heap allocator for `frustos`.
 //!
 //! Replaces `FreeRTOS` C `heap_4.c` with a safe block-metadata allocator over
 //! a fixed `[u64; HEAP_U64_WORDS]` backing array, supporting `xTaskCreate`

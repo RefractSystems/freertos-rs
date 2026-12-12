@@ -1,13 +1,13 @@
 {
   "cases": [
     {
-      "name": "freertos_rs_nrf52840_parity",
+      "name": "frustos_nrf52840_parity",
       "job_id": "virtmcu-nrf52840-parity",
-      "job_name": "Run freertos-rs on nRF52840 in VirtMCU",
+      "job_name": "Run frustos on nRF52840 in VirtMCU",
       "scenario_file": "virtmcu-scenario.usda",
       "world": "../../worlds/freertos_nrf52840_mcu.usda",
       "firmware": {
-        "0": "build/freertos_rs_nrf52840.elf"
+        "0": "build/frustos_nrf52840.elf"
       },
       "timeout_vtime_ms": 150,
       "pass_regex": "(?s)TASK_A.*TASK_B.*TASK_A.*FP_OK",
@@ -21,13 +21,13 @@
       "expected_outcome": "pass"
     },
     {
-      "name": "freertos_rs_stack_guard",
+      "name": "frustos_stack_guard",
       "job_id": "virtmcu-nrf52840-stack-guard",
-      "job_name": "Run freertos-rs stack-guard fault check in VirtMCU",
+      "job_name": "Run frustos stack-guard fault check in VirtMCU",
       "scenario_file": "virtmcu-scenario-stack-guard.usda",
       "world": "../../worlds/freertos_nrf52840_mcu.usda",
       "firmware": {
-        "0": "build/freertos_rs_stack_guard.elf"
+        "0": "build/frustos_stack_guard.elf"
       },
       "timeout_vtime_ms": 150,
       "pass_regex": "(?s)STATIC_OK.*OVERFLOW_START.*STACK_OVERFLOW_CAUGHT",
@@ -41,13 +41,13 @@
       "expected_outcome": "pass"
     },
     {
-      "name": "freertos_rs_esp32c6_parity",
+      "name": "frustos_esp32c6_parity",
       "job_id": "virtmcu-esp32c6-parity",
-      "job_name": "Run freertos-rs on ESP32-C6 in VirtMCU",
+      "job_name": "Run frustos on ESP32-C6 in VirtMCU",
       "scenario_file": "virtmcu-scenario-esp32c6.usda",
       "world": "../../worlds/esp32c6_freertos_mcu.usda",
       "firmware": {
-        "0": "build/freertos_rs_esp32c6.elf"
+        "0": "build/frustos_esp32c6.elf"
       },
       "timeout_vtime_ms": 150,
       "pass_regex": "(?s)TASK_A.*TASK_B.*TASK_A",

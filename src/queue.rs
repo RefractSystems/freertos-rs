@@ -131,9 +131,9 @@ impl IsrToken {
 /// called with `&IsrToken`:
 ///
 /// ```compile_fail
-/// use freertos_rs::kernel::KernelState;
-/// use freertos_rs::queue::{IsrToken, QueueRef};
-/// use freertos_rs::types::PORT_MAX_DELAY;
+/// use frustos::kernel::KernelState;
+/// use frustos::queue::{IsrToken, QueueRef};
+/// use frustos::types::PORT_MAX_DELAY;
 ///
 /// let mut k = KernelState::new();
 /// let h = k.create_queue(4, 4).expect("queue");

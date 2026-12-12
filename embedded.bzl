@@ -29,11 +29,11 @@ def _bare_staticlib_impl(ctx):
         args.add("--extern=" + dep_name + "=" + dep_files[0].path)
         extra_inputs.append(dep_files[0])
     args.add("-D", "warnings")
-    args.add("--cfg", "freertos_rs_panic_handler")
+    args.add("--cfg", "frustos_panic_handler")
     if tc.target_flag_value.startswith("thumbv8m"):
-        args.add("--cfg", "freertos_rs_cm33")
+        args.add("--cfg", "frustos_cm33")
     elif tc.target_flag_value.startswith("thumbv6m"):
-        args.add("--cfg", "freertos_rs_cm0p")
+        args.add("--cfg", "frustos_cm0p")
     args.add("-C", "panic=abort")
     args.add("-C", "opt-level=z")
     args.add("-o", out)
@@ -56,7 +56,7 @@ embedded_staticlib = rule(
         "srcs": attr.label_list(allow_files = True, mandatory = True),
         "target_platform": attr.label(mandatory = True),
         "out_name": attr.string(mandatory = True),
-        "crate_name": attr.string(default = "freertos_rs"),
+        "crate_name": attr.string(default = "frustos"),
         "crate_type": attr.string(default = "staticlib"),
         "externs": attr.label_keyed_string_dict(allow_files = True, default = {}),
     },

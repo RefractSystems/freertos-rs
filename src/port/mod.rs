@@ -1,17 +1,17 @@
-//! Architecture-specific context-switch ports for `freertos-rs`.
+//! Architecture-specific context-switch ports for `frustos`.
 
 #[cfg(all(
     target_arch = "arm",
     target_os = "none",
-    not(freertos_rs_cm33),
-    not(freertos_rs_cm0p)
+    not(frustos_cm33),
+    not(frustos_cm0p)
 ))]
 pub mod cortex_m4;
 
-#[cfg(all(target_arch = "arm", target_os = "none", freertos_rs_cm33))]
+#[cfg(all(target_arch = "arm", target_os = "none", frustos_cm33))]
 pub mod cortex_m33;
 
-#[cfg(all(target_arch = "arm", target_os = "none", freertos_rs_cm0p))]
+#[cfg(all(target_arch = "arm", target_os = "none", frustos_cm0p))]
 pub mod cortex_m0;
 
 #[cfg(all(target_arch = "riscv32", target_os = "none"))]
@@ -59,8 +59,8 @@ pub mod stub {
 #[cfg(all(
     target_arch = "arm",
     target_os = "none",
-    not(freertos_rs_cm33),
-    not(freertos_rs_cm0p)
+    not(frustos_cm33),
+    not(frustos_cm0p)
 ))]
 pub use cortex_m4::{
     enter_critical_port, exit_critical_port, init_task_stack, irq_restore, irq_save,
@@ -70,23 +70,23 @@ pub use cortex_m4::{
 #[cfg(all(
     target_arch = "arm",
     target_os = "none",
-    not(freertos_rs_cm33),
-    not(freertos_rs_cm0p)
+    not(frustos_cm33),
+    not(frustos_cm0p)
 ))]
 /// Updates the hardware stack-limit register bound (no-op on Cortex-M4).
 pub fn set_current_psplim(_stack_base: usize) {}
 
-#[cfg(all(target_arch = "arm", target_os = "none", freertos_rs_cm0p))]
+#[cfg(all(target_arch = "arm", target_os = "none", frustos_cm0p))]
 pub use cortex_m0::{
     enter_critical_port, exit_critical_port, init_task_stack, irq_restore, irq_save,
     set_current_sp_ptr, start_scheduler_port, yield_port,
 };
 
-#[cfg(all(target_arch = "arm", target_os = "none", freertos_rs_cm0p))]
+#[cfg(all(target_arch = "arm", target_os = "none", frustos_cm0p))]
 /// Updates the hardware stack-limit register bound (no-op on Cortex-M0+).
 pub fn set_current_psplim(_stack_base: usize) {}
 
-#[cfg(all(target_arch = "arm", target_os = "none", freertos_rs_cm33))]
+#[cfg(all(target_arch = "arm", target_os = "none", frustos_cm33))]
 pub use cortex_m33::{
     enter_critical_port, exit_critical_port, init_task_stack, irq_restore, irq_save,
     set_current_psplim, set_current_sp_ptr, start_scheduler_port, yield_port,

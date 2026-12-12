@@ -5,8 +5,8 @@
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{vTaskStartScheduler, with_kernel, TimerHandle};
-use freertos_rs::kernel::GenHandle;
+use frustos::ffi::{vTaskStartScheduler, with_kernel, TimerHandle};
+use frustos::kernel::GenHandle;
 
 unsafe extern "C" {
     fn board_init();

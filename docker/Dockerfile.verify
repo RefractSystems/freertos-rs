@@ -1,4 +1,4 @@
-# Pinned reproducible verification environment for freertos-rs:
+# Pinned reproducible verification environment for frustos:
 # Rust stable + embedded targets + Kani + Verus.
 FROM rust:1.86-slim-bookworm
 

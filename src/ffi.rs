@@ -1,7 +1,7 @@
 //! 1:1 `FreeRTOS` C-ABI entry points (`#[unsafe(no_mangle)] pub extern "C"`).
 //!
 //! Each symbol preserves upstream `FreeRTOS` V11.1.0 signatures so unmodified C
-//! applications and vendor HALs link directly against `libfreertos_rs.a`.
+//! applications and vendor HALs link directly against `libfrustos.a`.
 
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;

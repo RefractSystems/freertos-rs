@@ -2,9 +2,9 @@
 //! for `gigadevice/gd32w515`.
 //!
 //! Unlike `tests/gd32w515_rs_guest.c` (which compiles a C guest against
-//! `freertos-rs`'s C-ABI staticlib), this example writes the vector table,
+//! `frustos`'s C-ABI staticlib), this example writes the vector table,
 //! `Reset_Handler`, peripheral MMIO drivers, and FreeRTOS tasks directly in
-//! `#![no_std]` Rust using `freertos_rs`.
+//! `#![no_std]` Rust using `frustos`.
 
 #![no_std]
 
@@ -12,12 +12,12 @@ use core::ffi::c_void;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     queue_receive_blocking, queue_send_blocking, vTaskDelay, vTaskEnterCritical, vTaskExitCritical,
     vTaskStartScheduler, with_kernel, xTaskCreate,
 };
-use freertos_rs::kernel::GenHandle;
-use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
+use frustos::kernel::GenHandle;
+use frustos::types::{UBaseType, PORT_MAX_DELAY};
 
 /* GD32W515 peripheral bases (SVD-derived). */
 const RCU_BASE: u32 = 0x4002_3800;

@@ -6,8 +6,8 @@
 use core::ffi::c_void;
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 
-use freertos_rs::ffi::{vTaskDelay, vTaskStartScheduler, xTaskCreate};
-use freertos_rs::types::UBaseType;
+use frustos::ffi::{vTaskDelay, vTaskStartScheduler, xTaskCreate};
+use frustos::types::UBaseType;
 
 /* EFR32MG21 peripheral bases (NS @ 0x5000_0000, accessible from Secure state). */
 const GPIO_BASE: u32 = 0x5003_C000;

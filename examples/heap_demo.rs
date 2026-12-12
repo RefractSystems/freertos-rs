@@ -5,11 +5,11 @@
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     pvPortMalloc, vPortFree, vTaskDelete, vTaskStartScheduler, with_kernel, xPortGetFreeHeapSize,
     xTaskCreate,
 };
-use freertos_rs::types::TaskHandle;
+use frustos::types::TaskHandle;
 
 unsafe extern "C" {
     fn board_init();

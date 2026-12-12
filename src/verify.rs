@@ -1,5 +1,5 @@
 //! Feature-gated (`--features kani` / `cfg(kani)`) bounded model-checking
-//! proofs for `freertos-rs` unsafe/FFI wrappers, handle encoding, heap
+//! proofs for `frustos` unsafe/FFI wrappers, handle encoding, heap
 //! partitioning, queue ring arithmetic, and intrusive index lists.
 
 #[cfg(kani)]

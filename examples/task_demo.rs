@@ -7,11 +7,11 @@ use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     vTaskDelay, vTaskDelayUntil, vTaskDelete, vTaskEnterCritical, vTaskExitCritical, vTaskResume,
     vTaskStartScheduler, vTaskSuspend, xTaskCreate, xTaskCreateStatic, xTaskGetTickCount,
 };
-use freertos_rs::types::{StackType, StaticTask, TaskHandle, TickType};
+use frustos::types::{StackType, StaticTask, TaskHandle, TickType};
 
 unsafe extern "C" {
     fn board_init();

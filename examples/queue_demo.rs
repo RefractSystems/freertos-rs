@@ -1,17 +1,17 @@
-//! Pure-Rust `#![no_std]` FreeRTOS queue demo exercising `freertos_rs` queue APIs.
+//! Pure-Rust `#![no_std]` FreeRTOS queue demo exercising `frustos` queue APIs.
 
 #![no_std]
 
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     queue_receive_blocking, queue_send_blocking, vTaskDelay, vTaskStartScheduler, with_kernel,
     xTaskCreate,
 };
-use freertos_rs::kernel::GenHandle;
-use freertos_rs::queue::{IsrToken, QueueKind, QueueRef};
-use freertos_rs::types::{UBaseType, PORT_MAX_DELAY};
+use frustos::kernel::GenHandle;
+use frustos::queue::{IsrToken, QueueKind, QueueRef};
+use frustos::types::{UBaseType, PORT_MAX_DELAY};
 
 unsafe extern "C" {
     fn board_init();

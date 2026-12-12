@@ -6,11 +6,11 @@ use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use freertos_rs::ffi::{
+use frustos::ffi::{
     vTaskDelete, vTaskStartScheduler, with_kernel, xEventGroupClearBits, xEventGroupCreate,
     xEventGroupSetBits, xEventGroupSync, xEventGroupWaitBits, xTaskCreate,
 };
-use freertos_rs::types::{EventBits, EventGroupHandle, PD_TRUE, PORT_MAX_DELAY};
+use frustos::types::{EventBits, EventGroupHandle, PD_TRUE, PORT_MAX_DELAY};
 
 unsafe extern "C" {
     fn board_init();
@@ -58,7 +58,7 @@ unsafe extern "C" fn waiter_task(_arg: *mut c_void) {
     unsafe {
         vTaskDelete(core::mem::transmute::<
             *mut c_void,
-            freertos_rs::types::TaskHandle,
+            frustos::types::TaskHandle,
         >(null_mut()))
     };
 }
@@ -75,7 +75,7 @@ unsafe extern "C" fn setter_task(_arg: *mut c_void) {
         let _ = xEventGroupSync(eg, BIT_SYNC_B, BIT_SYNC_A | BIT_SYNC_B, PORT_MAX_DELAY);
         vTaskDelete(core::mem::transmute::<
             *mut c_void,
-            freertos_rs::types::TaskHandle,
+            frustos::types::TaskHandle,
         >(null_mut()));
     }
 }
