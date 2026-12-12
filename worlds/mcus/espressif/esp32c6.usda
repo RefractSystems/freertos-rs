@@ -6,7 +6,7 @@ def "mcu"
     def "esp32c6"
     {
         string mcu = "espressif/esp32c6"
-        int icount_shift = 3
+        uint64 clock_hz = 160000000
         string builder = "manifest-qom"
         string type = "riscv-generic-fdt"
         string console = "sim/uart/0"

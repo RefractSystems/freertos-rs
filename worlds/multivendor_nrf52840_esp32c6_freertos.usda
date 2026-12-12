@@ -304,6 +304,7 @@ def "world"
     }
     def "topology"
     {
+        int64 quantum_ns = 100000
         string interleaving = "thorough"
         def "links"
         {
