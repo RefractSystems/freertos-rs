@@ -1,0 +1,36 @@
+# FRustOS — Free Rust RTOS
+
+> Open-source, `#![no_std]` Rust implementation of the FreeRTOS kernel with **1:1 C-ABI parity** (`libfrustos.a`) and native Rust support, dual-licensed under `MIT OR Apache-2.0`.
+
+- **Website:** https://frustos.com/
+- **Repository:** https://github.com/RefractSystems/frustos
+- **Verification Engine:** https://github.com/RefractSystems/virtmcu (`examples/frustos/`)
+- **Author:** Refract Systems (https://refractsystems.com)
+
+## Key Capabilities
+
+1. **Drop-in C-ABI Compatibility (`libfrustos.a`):** Link unmodified C FreeRTOS applications and vendor HALs using standard `FreeRTOS.h`, `task.h`, `queue.h`, and `semphr.h` headers — zero C source changes required.
+2. **Native `#![no_std]` Rust Track (`libfrustos.rlib`):** Write pure Rust firmware with `with_kernel`, `GenHandle`, and compile-time ISR vs. Task separation.
+3. **Memory Safety by Design:**
+   - Index-based intrusive lists inside a safe kernel arena (no raw self-referential pointers).
+   - Generational `(slot, gen)` handles (`GenHandle`) rejecting stale `TaskHandle_t` use-after-free after slot reuse.
+   - Pre-switch stack-overflow guards + hardware `PSPLIM` stack-limit guards on Cortex-M33.
+4. **3-Layer Verification:**
+   - **Language boundary:** `#![forbid(unsafe_code)]` across the core kernel (2,753 / 5,151 LOC).
+   - **Formal proofs:** Kani bounded model checking (`src/verify.rs`) and Verus deductive proofs (`verus/kernel_invariants.rs`).
+   - **Deterministic multi-board simulation (VirtMCU):** Bit-identical `×2` runs across 10 MCUs.
+
+## Supported Targets
+
+- **ARM Cortex-M33** (`thumbv8m.main-none-eabihf`): Silicon Labs EFR32MG21, GigaDevice GD32W515, Nordic nRF9160, Nordic nRF54L15
+- **ARM Cortex-M7** (`thumbv7em-none-eabihf`): NXP S32K344, NXP S32G274A
+- **ARM Cortex-M4F** (`thumbv7em-none-eabihf`): Nordic nRF52840, ST STM32F405
+- **ARM Cortex-M0+** (`thumbv6m-none-eabi`): ST STM32F030
+- **RISC-V RV32IMAC** (`riscv32imac-unknown-none-elf`): Espressif ESP32-C6
+
+## Multi-Board & Hardware Verification Scenarios
+
+- **Mixed C + Rust Automotive:** NXP S32K344 (Rust) ↔ NXP S32G274A (C) over FlexCAN, Ethernet, and UART.
+- **Cross-Architecture CAN:** NXP S32K344 (ARM Cortex-M7 FlexCAN) ↔ Espressif ESP32-C6 (RISC-V TWAI).
+- **3-Node 802.15.4 Wireless Relay:** Nordic nRF52840 (`C → Rust → C`) and cross-arch nRF52840 ↔ ESP32-C6.
+- **SPI Display Hardware Demos:** Silicon Labs EFR32MG21 + Sharp `LS013B7DH03` 128×128 Memory LCD; GigaDevice GD32W515 + Sitronix `ST7735S` 80×160 RGB IPS LCD.

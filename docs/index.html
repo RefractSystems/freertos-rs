@@ -3,8 +3,55 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FRustOS — Free Rust RTOS</title>
-  <meta name="description" content="FRustOS (frustos.com): Safe Rust RTOS with a drop-in FreeRTOS C ABI, hardware PSPLIM stack guards, and deterministic VirtMCU multi-board verification." />
+  <title>FRustOS — Free Rust RTOS with 1:1 FreeRTOS C-ABI Parity</title>
+  <meta name="description" content="FRustOS (frustos.com): Open-source #![no_std] Rust FreeRTOS kernel (MIT OR Apache-2.0) with drop-in libfrustos.a C-ABI parity, generational handles, hardware PSPLIM stack guards, Kani/Verus formal proofs, and deterministic VirtMCU multi-board verification." />
+  <meta name="keywords" content="FRustOS, FreeRTOS, Rust RTOS, embedded Rust, no_std, C ABI, libfrustos.a, Cortex-M, RISC-V, Kani, Verus, VirtMCU, EFR32MG21, nRF52840, ESP32-C6, S32K344, S32G274A, FlexCAN, IEEE 802.15.4" />
+  <meta name="author" content="Refract Systems" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link rel="canonical" href="https://frustos.com/" />
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://frustos.com/llms.txt" />
+
+  <!-- Open Graph (LinkedIn, Slack, Discord, Facebook) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FRustOS" />
+  <meta property="og:title" content="FRustOS — Safe Rust FreeRTOS Kernel with 1:1 C-ABI Parity" />
+  <meta property="og:description" content="Swap libfreertos.a for libfrustos.a and keep your C drivers. #![forbid(unsafe_code)] core, generational TaskHandle_t, Kani/Verus proofs, and deterministic VirtMCU multi-board verification." />
+  <meta property="og:url" content="https://frustos.com/" />
+  <meta property="og:image" content="https://frustos.com/images/og-frustos-efr32mg21.jpg" />
+  <meta property="og:image:secure_url" content="https://frustos.com/images/og-frustos-efr32mg21.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1344" />
+  <meta property="og:image:height" content="756" />
+  <meta property="og:image:alt" content="Silicon Labs EFR32xG21 Wireless Gecko board displaying FRustOS on the Sharp Memory LCD" />
+
+  <!-- X (Twitter) Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="FRustOS — Safe Rust FreeRTOS Kernel with 1:1 C-ABI Parity" />
+  <meta name="twitter:description" content="Swap libfreertos.a for libfrustos.a and keep your C drivers. #![forbid(unsafe_code)] core, Kani/Verus proofs, and VirtMCU multi-board verification." />
+  <meta name="twitter:image" content="https://frustos.com/images/og-frustos-efr32mg21.jpg" />
+  <meta name="twitter:image:alt" content="Silicon Labs EFR32xG21 Wireless Gecko board displaying FRustOS on the Sharp Memory LCD" />
+
+  <!-- Structured Data for Search Engines & AI Agents -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "FRustOS",
+    "alternateName": "Free Rust RTOS",
+    "url": "https://frustos.com/",
+    "codeRepository": "https://github.com/RefractSystems/frustos",
+    "license": "https://opensource.org/licenses/MIT",
+    "programmingLanguage": ["Rust", "C"],
+    "runtimePlatform": ["ARM Cortex-M0+", "ARM Cortex-M4F", "ARM Cortex-M7", "ARM Cortex-M33", "RISC-V RV32IMAC"],
+    "description": "Open-source #![no_std] Rust implementation of the FreeRTOS kernel with 1:1 C-ABI parity (libfrustos.a), generational task handles, pre-switch stack-overflow guards, Kani and Verus formal proofs, and deterministic VirtMCU multi-board verification.",
+    "author": {
+      "@type": "Organization",
+      "name": "Refract Systems",
+      "url": "https://refractsystems.com"
+    },
+    "image": "https://frustos.com/images/og-frustos-efr32mg21.jpg"
+  }
+  </script>
   <style>
     :root {
       --bg: #000000;
