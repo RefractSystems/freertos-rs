@@ -1,8 +1,8 @@
-# freertos-rs
+# FRustOS
 
 An open-source, `#![no_std]` Rust implementation of the FreeRTOS kernel with **1:1 C-ABI parity** (`libfreertos_rs.a`) for ARM Cortex-M4 (`thumbv7em-none-eabihf`, e.g. Nordic nRF52840) and RISC-V RV32IMAC (`riscv32imac-unknown-none-elf`, e.g. Espressif ESP32-C6).
 
-## Why `freertos-rs`?
+## Why `FRustOS`?
 
 * **Drop-in C-ABI compatibility**: Link unmodified C FreeRTOS applications and vendor HALs against `libfreertos_rs.a` using standard `FreeRTOS.h`, `task.h`, `queue.h`, and `semphr.h`.
 * **Memory safety by design**: Index-based intrusive lists, generational `(slot, gen)` handles, pre-switch stack-overflow guards, and compile-time ISR/Task separation for native Rust callers.
@@ -31,18 +31,18 @@ clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=softfp -mfpu=fp
   main.c target/thumbv7em-none-eabihf/release/libfreertos_rs.a -o app.elf
 ```
 
-> **Safety demos:** `tests/stack_guard_guest.c` demonstrates `freertos-rs` catching a stack overflow *before* context-switch corruption (`virtmcu-scenario-stack-guard.usda`), and `tests/stale_handle_guest.c` demonstrates `GenHandle` `(slot, gen)` rejecting a deleted `TaskHandle_t` after slot reuse without corrupting the live task (`freertos_rs_stale_handle`).
+> **Safety demos:** `tests/stack_guard_guest.c` demonstrates `FRustOS` catching a stack overflow *before* context-switch corruption (`virtmcu-scenario-stack-guard.usda`), and `tests/stale_handle_guest.c` demonstrates `GenHandle` `(slot, gen)` rejecting a deleted `TaskHandle_t` after slot reuse without corrupting the live task (`freertos_rs_stale_handle`).
 
 ---
 
 ## Two Application Tracks: Native Rust (`examples/`) vs. C-ABI Drop-In (`tests/`)
 
-`freertos-rs` supports two ways to write firmware:
+`FRustOS` supports two ways to write firmware:
 
 | Track | Directory | Linked Artifact | Who It Is For | Examples |
 | --- | --- | --- | --- | --- |
 | **Native `#![no_std]` Rust** | `examples/*.rs` | `libfreertos_rs*.rlib` (`crate_type = "rlib"`) | New Rust firmware using `freertos_rs` directly (`with_kernel`, `GenHandle`, `queue_send_blocking`, `vPortConfigureSysTick`) with Rust vector tables & MMIO drivers | [`examples/gd32w515_lcd_demo.rs`](examples/gd32w515_lcd_demo.rs), [`examples/task_demo.rs`](examples/task_demo.rs), [`examples/sync_demo.rs`](examples/sync_demo.rs), [`examples/queue_demo.rs`](examples/queue_demo.rs), [`examples/timer_demo.rs`](examples/timer_demo.rs), [`examples/event_groups_demo.rs`](examples/event_groups_demo.rs) |
-| **C-ABI Drop-In Guests** | `tests/*_rs_guest.c` | `libfreertos_rs*.a` (`crate_type = "staticlib"`) + `include/*.h` | Existing C FreeRTOS applications (or vendor BSP/HAL code) swapped onto `freertos-rs` at link time with zero C source changes | [`tests/gd32w515_rs_guest.c`](tests/gd32w515_rs_guest.c), [`tests/nrf52840_rs_guest.c`](tests/nrf52840_rs_guest.c), [`tests/nrf9160_rs_guest.c`](tests/nrf9160_rs_guest.c), [`tests/stm32f030_rs_guest.c`](tests/stm32f030_rs_guest.c), [`tests/esp32c6_rs_guest.c`](tests/esp32c6_rs_guest.c) |
+| **C-ABI Drop-In Guests** | `tests/*_rs_guest.c` | `libfreertos_rs*.a` (`crate_type = "staticlib"`) + `include/*.h` | Existing C FreeRTOS applications (or vendor BSP/HAL code) swapped onto `FRustOS` at link time with zero C source changes | [`tests/gd32w515_rs_guest.c`](tests/gd32w515_rs_guest.c), [`tests/nrf52840_rs_guest.c`](tests/nrf52840_rs_guest.c), [`tests/nrf9160_rs_guest.c`](tests/nrf9160_rs_guest.c), [`tests/stm32f030_rs_guest.c`](tests/stm32f030_rs_guest.c), [`tests/esp32c6_rs_guest.c`](tests/esp32c6_rs_guest.c) |
 
 ### Running the GD32W515 + ST7735S LCD Board Demos (C vs. Rust)
 
@@ -64,15 +64,15 @@ Inside the `virtmcu` Bazel workspace:
 
 ```bash
 # Build the pure-Rust board ELF (or :freertos_rs_gd32w515_lcd_elf for the C-ABI version)
-bazel build //examples/freertos-rs:freertos_rs_gd32w515_lcd_rust_elf
+bazel build //examples/FRustOS:freertos_rs_gd32w515_lcd_rust_elf
 
 # Optional: convert ELF to raw binary for DFU/UART bootloaders
 llvm-objcopy -O binary \
-  bazel-bin/examples/freertos-rs/freertos_rs_gd32w515_lcd_rust.elf \
+  bazel-bin/examples/FRustOS/freertos_rs_gd32w515_lcd_rust.elf \
   freertos_rs_gd32w515_lcd_rust.bin
 ```
 
-In the standalone `freertos-rs` repo (exported via `export.py`), build `libfreertos_rs.rlib` with the Cortex-M33 port flag and link against `tests/gd32w515.ld`:
+In the standalone `FRustOS` repo (exported via `export.py`), build `libfreertos_rs.rlib` with the Cortex-M33 port flag and link against `tests/gd32w515.ld`:
 
 ```bash
 RUSTFLAGS="--cfg freertos_rs_cm33 --cfg freertos_rs_panic_handler" \
@@ -130,7 +130,7 @@ openocd -f interface/cmsis-dap.cfg -f target/gd32w515.cfg \
 **1. Build the ELF and run the VirtMCU simulation test**
 
 ```bash
-bazel build //examples/freertos-rs:freertos_rs_efr32mg21_lcd_elf
+bazel build //examples/FRustOS:freertos_rs_efr32mg21_lcd_elf
 bazel test //tests/native_integration/tests/transport:freertos_rs_efr32mg21_lcd --test_output=errors
 ```
 
@@ -158,7 +158,7 @@ probe-rs download --chip EFR32MG21A020F1024 --verify freertos_rs_efr32mg21_wstk_
 probe-rs reset --chip EFR32MG21A020F1024
 
 # Or flash the Bazel ELF directly with Simplicity Commander:
-commander flash bazel-bin/examples/freertos-rs/freertos_rs_efr32mg21_lcd.elf --device EFR32MG21A020F1024IM32
+commander flash bazel-bin/examples/FRustOS/freertos_rs_efr32mg21_lcd.elf --device EFR32MG21A020F1024IM32
 ```
 
 > **VirtMCU vs. physical silicon:** On physical WSTK silicon, also configure `GPIO.USARTROUTE[0]` pin routing (`MOSI`/`CLK` to the expansion header), `USART0.CLKDIV` for <= 1.1 MHz `LS013B7DH03` SCLK, `USART1` baud rate (`VCOM` UART), and `GPIO.PC03`/`PD04`/`PA00` slew/drive modes matching your radio board (`BRD4180A`/`BRD4181A`).
@@ -167,16 +167,16 @@ commander flash bazel-bin/examples/freertos-rs/freertos_rs_efr32mg21_lcd.elf --d
 
 ## Footprint Comparison (`llvm-size` vs. Upstream C FreeRTOS)
 
-Measured with `llvm-size` on the parity guest ELFs (`-Os`, `-Wl,--gc-sections`, LTO enabled on `freertos-rs`):
+Measured with `llvm-size` on the parity guest ELFs (`-Os`, `-Wl,--gc-sections`, LTO enabled on `FRustOS`):
 
 | Target | Kernel | `.text` (B) | `.data` (B) | `.bss` (B) | Flash (`text+data`) | RAM (`data+bss`) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **nRF52840** (Cortex-M4) | Upstream C FreeRTOS (`heap_4.c`) | 4,568 | 4 | 16,684 | 4,572 B | 16,688 B |
-| **nRF52840** (Cortex-M4) | **`freertos-rs`** (`libfreertos_rs.a`) | 10,188 | 13,216 | 17,944 | 23,404 B | 31,160 B |
+| **nRF52840** (Cortex-M4) | **`FRustOS`** (`libfreertos_rs.a`) | 10,188 | 13,216 | 17,944 | 23,404 B | 31,160 B |
 | **ESP32-C6** (RV32IMAC) | Upstream C FreeRTOS (`heap_4.c`) | 2,950 | 0 | 33,060 | 2,950 B | 33,060 B |
-| **ESP32-C6** (RV32IMAC) | **`freertos-rs`** (`libfreertos_rs.a`) | 8,704 | 13,216 | 17,936 | 21,920 B | 31,152 B |
+| **ESP32-C6** (RV32IMAC) | **`FRustOS`** (`libfreertos_rs.a`) | 8,704 | 13,216 | 17,936 | 21,920 B | 31,152 B |
 
-*Why `.data` is 13,216 B in `freertos-rs`:* kernel task/queue/timer arenas and generational handle tables are statically allocated in `.data` rather than `heap_4.c` dynamic memory, eliminating dynamic kernel allocation and use-after-free by construction.
+*Why `.data` is 13,216 B in `FRustOS`:* kernel task/queue/timer arenas and generational handle tables are statically allocated in `.data` rather than `heap_4.c` dynamic memory, eliminating dynamic kernel allocation and use-after-free by construction.
 
 ---
 
@@ -184,12 +184,12 @@ Measured with `llvm-size` on the parity guest ELFs (`-Os`, `-Wl,--gc-sections`, 
 
 Measured deterministically in VirtMCU (`-icount shift=3`, `×2` bit-identical runs) over 100 `taskYIELD()` round-trips (200 context switches) in `tests/cycle_bench_guest.c`:
 
-| Target | Counter | Upstream C FreeRTOS | `freertos-rs` |
+| Target | Counter | Upstream C FreeRTOS | `FRustOS` |
 | --- | --- | ---: | ---: |
 | **nRF52840** (Cortex-M4) | `DWT->CYCCNT` | 66 cycles/switch (13,203 total) | 503 cycles/switch (100,703 total) |
 | **ESP32-C6** (RV32IMAC) | `mcycle` | 928 cycles/switch (185,608 total) | 3,680 cycles/switch (736,008 total) |
 
-*Why `freertos-rs` takes more cycles per switch:* every context switch validates the outgoing task's stack-overflow guard canary and traverses `#![forbid(unsafe_code)]` index-based ready lists with checked arithmetic instead of raw C pointer links.
+*Why `FRustOS` takes more cycles per switch:* every context switch validates the outgoing task's stack-overflow guard canary and traverses `#![forbid(unsafe_code)]` index-based ready lists with checked arithmetic instead of raw C pointer links.
 
 ---
 
@@ -229,7 +229,7 @@ cargo clippy --all-targets -- -D warnings
 
 ### Kani & Verus (Native or via `docker/Dockerfile.verify`)
 ```bash
-# Fast Kani PR harnesses (same set as .github/workflows/freertos-rs-ci.yml)
+# Fast Kani PR harnesses (same set as .github/workflows/FRustOS-ci.yml)
 cargo kani --features kani \
   --harness verify_gen_handle_roundtrip_and_invalid_rejected \
   --harness verify_ffi_pointer_helpers_null_safe \
@@ -249,16 +249,16 @@ Every change is verified across four layers — from fast kernel unit tests up t
 
 | Layer | How It Runs | What It Verifies | What a Failure Means |
 | --- | --- | --- | --- |
-| **1. Kernel Unit Tests** | `bazel test //examples/freertos-rs:freertos_rs_test` (or `cargo test`) | Scheduler priority queues, `GenHandle` generation checks, `KernelHeap` alloc/free, ring-buffer queues, timers, and event groups | Logic bug or broken invariant inside `src/` kernel modules |
+| **1. Kernel Unit Tests** | `bazel test //examples/FRustOS:freertos_rs_test` (or `cargo test`) | Scheduler priority queues, `GenHandle` generation checks, `KernelHeap` alloc/free, ring-buffer queues, timers, and event groups | Logic bug or broken invariant inside `src/` kernel modules |
 | **2. Single-Board MCU + Peripheral Integration** | `bazel test //tests/native_integration/tests/transport:freertos_rs_*` (e.g. `freertos_rs_gd32w515_lcd_rust`, `freertos_rs_gd32w515_lcd`) | Real compiled firmware ELF booting in VirtMCU QEMU, `SysTick`/`PendSV` context switches, MMIO register drivers, and external sensor/LCD readback | Architecture port bug (vector table, `SVC`/`PendSV`/`SysTick`), MMIO/pin wiring mismatch, or non-preempting tasks |
 | **3. Determinism & Anti-Vacuous Knockout** | Built into integration tests (`uart_1 == uart_2`) + `tools/ci/prove_red.sh` | Same USDA + ELF + seed produces **bit-identical** UART/state across `×2` runs, and breaking a wire/driver actually turns the test RED | Non-deterministic timer/IRQ/host timing leak, or a vacuous test that passes even when hardware is disconnected |
-| **4. Multi-Node PDES & Formal Proofs** | `.github/workflows/freertos-rs-ci.yml` (`virtmcu-nrf52840-*`, `kani-fast-pr`, `verus`) | Multi-node IEEE 802.15.4 / UART relay topologies, stack-guard / stale-handle safety demos, and bounded/unbounded safety proofs | Cross-node timing/packet-barrier regression, or violation of memory-safety / bounds invariants in `src/verify.rs` or `verus/` |
+| **4. Multi-Node PDES & Formal Proofs** | `.github/workflows/FRustOS-ci.yml` (`virtmcu-nrf52840-*`, `kani-fast-pr`, `verus`) | Multi-node IEEE 802.15.4 / UART relay topologies, stack-guard / stale-handle safety demos, and bounded/unbounded safety proofs | Cross-node timing/packet-barrier regression, or violation of memory-safety / bounds invariants in `src/verify.rs` or `verus/` |
 
 Or run everything in the pinned verification container (`docker/Dockerfile.verify` — Rust 1.86 + Kani 0.61.0 + Verus 0.2025.04.12):
 
 ```bash
-docker build -f docker/Dockerfile.verify -t freertos-rs-verify .
-docker run --rm -v "$PWD:/src" freertos-rs-verify
+docker build -f docker/Dockerfile.verify -t FRustOS-verify .
+docker run --rm -v "$PWD:/src" FRustOS-verify
 ```
 
 ---
@@ -286,8 +286,8 @@ These three paired demos prove **1:1 C-ABI + native Rust interoperability** acro
 | Scenario | Topology | Why We Test It | Test Target / Workflow |
 | --- | --- | --- | --- |
 | **Cross-Vendor CAN** (`freertos_s32k344_esp32c6_can`) | NXP S32K344 (ARM Cortex-M7 FlexCAN) ↔ Espressif ESP32-C6 (RISC-V RV32IMAC TWAI) | Proves kernel + ISR-to-task queue handoff across **different CPU architectures and CAN IP blocks** | `//tests/native_integration/tests/transport:freertos_rs_can_pair` |
-| **3-Node 802.15.4 Relay** (`virtmcu-scenario-3node-relay.usda`) | Nordic nRF52840 (`sender` C → `relay_rs` Rust → `sink` C) | Proves drop-in C-ABI parity in a **3-node wireless mesh** under PDES quantum barriers | `.github/workflows/freertos-rs-ci.yml` (`virtmcu-nrf52840-3node-relay`) |
-| **Cross-Arch 802.15.4** (`virtmcu-scenario-cross-arch.usda`) | Nordic nRF52840 (ARM Cortex-M4F) ↔ Espressif ESP32-C6 (RISC-V RV32IMAC) | Proves mixed ARM + RISC-V IEEE 802.15.4 packet exchange running `libfreertos_rs.a` | `.github/workflows/freertos-rs-ci.yml` (`virtmcu-cross-arch`) |
+| **3-Node 802.15.4 Relay** (`virtmcu-scenario-3node-relay.usda`) | Nordic nRF52840 (`sender` C → `relay_rs` Rust → `sink` C) | Proves drop-in C-ABI parity in a **3-node wireless mesh** under PDES quantum barriers | `.github/workflows/FRustOS-ci.yml` (`virtmcu-nrf52840-3node-relay`) |
+| **Cross-Arch 802.15.4** (`virtmcu-scenario-cross-arch.usda`) | Nordic nRF52840 (ARM Cortex-M4F) ↔ Espressif ESP32-C6 (RISC-V RV32IMAC) | Proves mixed ARM + RISC-V IEEE 802.15.4 packet exchange running `libfreertos_rs.a` | `.github/workflows/FRustOS-ci.yml` (`virtmcu-cross-arch`) |
 
 | Cross-Vendor CAN: S32K344 (ARM) ↔ ESP32-C6 (RISC-V) | 3-Node nRF52840 802.15.4 Relay | Cross-Arch 802.15.4: nRF52840 (ARM) ↔ ESP32-C6 (RISC-V) |
 | :---: | :---: | :---: |
@@ -306,7 +306,7 @@ These three paired demos prove **1:1 C-ABI + native Rust interoperability** acro
 
 ### 4. Standalone Parity & Safety Scenarios
 
-`.github/workflows/freertos-rs-ci.yml` also stages `scripts/build_demos.sh` and runs:
+`.github/workflows/FRustOS-ci.yml` also stages `scripts/build_demos.sh` and runs:
 * `virtmcu-scenario.usda` — nRF52840 parity against upstream C FreeRTOS
 * `virtmcu-scenario-stack-guard.usda` — pre-switch stack-overflow detection
 * `virtmcu-scenario-esp32c6.usda` — ESP32-C6 (RV32IMAC) parity
@@ -315,7 +315,7 @@ These three paired demos prove **1:1 C-ABI + native Rust interoperability** acro
 
 ## Supported Targets & Multi-Architecture Matrix
 
-| Vendor | SoC / MCU | ISA / Target | Clock | `freertos-rs` Port |
+| Vendor | SoC / MCU | ISA / Target | Clock | `FRustOS` Port |
 | --- | --- | --- | ---: | --- |
 | **GigaDevice** | GD32W515 | ARM Cortex-M33 (`thumbv8m.main-none-eabihf`) | 25 MHz | `cortex_m33.rs` (`vPortConfigureSysTick`) |
 | **Nordic** | nRF9160 / nRF54L15 | ARM Cortex-M33 (`thumbv8m.main-none-eabihf`) | 64 MHz | `cortex_m33.rs` |
